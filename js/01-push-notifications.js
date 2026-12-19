@@ -20,7 +20,7 @@
 
 // Public VAPID key — safe to expose client-side by design (this is what
 // the browser uses to verify pushes actually come from our server).
-const VAPID_PUBLIC_KEY = 'BBLwbC3Qv43VdhVJvTHZiQ9tYkf0COYCq-z4rqMi6_Qr-AGbfvydXPBOfQT9dmn7_ZgBMNRgMnUW24RMaoq_cjI';
+const VAPID_PUBLIC_KEY = 'BIT66BQsW9fac8k4ZaUDufCFgNUYcnZSg1TmD6_OJ2G0Q-fNKdjlJlRRDqn7Q5neM_Km6ANRaAoRZCBTsLNhD-w';
 
 // Every Supabase Edge Function lives at this fixed path once deployed —
 // nothing to change here after you deploy supabase/functions/send-push.
