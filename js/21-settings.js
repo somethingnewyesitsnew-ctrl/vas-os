@@ -888,7 +888,7 @@ window.downloadLocalBackup=(id)=>{
 // ── Notification Delivery: who has push on, and what was sent to whom ─────
 // Reads push_log (written by the send-push function, one row per device, and
 // by the server digests for the in-app copy) and push_subscriptions.
-let _ND={subs:[],log:null};
+let _ND={subs:[],log:null,prefs:[]};
 function uaLabel(ua){
   const u=ua||''; let os='Device';
   if(/iPhone|iPad|iPod/i.test(u)) os='iPhone/iPad'; else if(/Android/i.test(u)) os='Android';
@@ -922,13 +922,14 @@ function notifDeliveryCardHTML(){
 }
 async function loadNotifDelivery(){
   if(!document.getElementById('nd-log')) return;
-  const [subs,log,dg,health]=await Promise.all([
+  const [subs,log,dg,health,prefs]=await Promise.all([
     sbQ('push_subscriptions','select=member_id,user_agent,created_at'),
     sbQ('push_log','order=created_at.desc&limit=150'),
     (typeof pushDiagnose==='function')?pushDiagnose():Promise.resolve(null),
-    sbRpc('push_server_health',{})
+    sbRpc('push_server_health',{}),
+    sbQ('member_prefs','select=member_id,brief_hour')
   ]);
-  _ND={subs:Array.isArray(subs)?subs:[],log:Array.isArray(log)?log:null};
+  _ND={subs:Array.isArray(subs)?subs:[],log:Array.isArray(log)?log:null,prefs:Array.isArray(prefs)?prefs:[]};
   renderNotifDeliveryServer(dg,health);
   renderNotifDeliveryMembers();
   renderNotifDeliveryLog();
@@ -959,13 +960,14 @@ function renderNotifDeliveryMembers(){
     return `<tr style="border-top:1px solid var(--bd)">
       <td style="padding:6px 8px;font-weight:600;color:var(--tx)">${escapeHtml(m.name)}${m.id===CU?.id?' <span style="font-weight:400;color:var(--tx3)">(you)</span>':''}</td>
       <td style="padding:6px 8px">${devs.length?'🔔 ':'🔕 '}${devs.length} · ${devTxt}</td>
+      <td style="padding:6px 8px;white-space:nowrap">${(()=>{const p=_ND.prefs.find(x=>String(x.member_id)===String(m.id));const h=p&&Number.isInteger(p.brief_hour)?p.brief_hour:(Number.isInteger(Number(APP_CFG.morningBrief?.hour))?Number(APP_CFG.morningBrief.hour):8);return String(h).padStart(2,'0')+':00'+(p&&Number.isInteger(p.brief_hour)?' <span style="color:var(--tx3)">(own)</span>':'');})()}</td>
       <td style="padding:6px 8px">${last?ndBadge(last)+` <span style="color:var(--tx3)">${fr(last.created_at)}</span>`+(last.status==='failed'&&last.error?`<div style="color:var(--tx3);font-size:10px;max-width:260px">${escapeHtml(String(last.error).slice(0,110))}</div>`:''):'<span style="color:var(--tx3)">nothing yet</span>'}</td>
       <td style="padding:6px 8px"><button type="button" class="btn bg2 bxs" onclick="sendTestPush('${m.id}')">🧪 Test</button></td>
     </tr>`;
   }).join('');
   host.innerHTML=`<table style="border-collapse:collapse;width:100%;min-width:560px;font-size:11px">
-    <thead><tr style="color:var(--tx3);font-weight:700;text-align:left"><th style="padding:6px 8px">Person</th><th style="padding:6px 8px">Devices with push on</th><th style="padding:6px 8px">Last push</th><th style="padding:6px 8px"></th></tr></thead>
-    <tbody>${rows||'<tr><td colspan="4" style="padding:8px;color:var(--tx3)">No active members</td></tr>'}</tbody></table>
+    <thead><tr style="color:var(--tx3);font-weight:700;text-align:left"><th style="padding:6px 8px">Person</th><th style="padding:6px 8px">Devices with push on</th><th style="padding:6px 8px">Brief at</th><th style="padding:6px 8px">Last push</th><th style="padding:6px 8px"></th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="5" style="padding:8px;color:var(--tx3)">No active members</td></tr>'}</tbody></table>
     <div style="font-size:10px;color:var(--tx3);margin-top:6px;line-height:1.6">"Sent" means the push service accepted it for that device. A person with <b>no devices</b> never receives pushes: they must open the app once and tap Enable on the 🔔 pill (iPhone: the app must be added to the Home Screen first).</div>`;
 }
 function renderNotifDeliveryLog(){
@@ -1013,7 +1015,7 @@ function digestContentCardHTML(){
   }).join('');
   return `<div class="card" style="margin-bottom:12px">
     <div class="ct"><span class="ct-t">🎯 What Each Person Gets</span><span style="font-size:10px;color:var(--tx3);font-weight:400">Choose what goes into each person's own morning brief and weekly report</span></div>
-    <div style="font-size:11px;line-height:1.6;margin-bottom:8px;color:var(--tx2)">Everyone ticked in <b>Who Gets What</b> receives their <b>own</b> message. "Only their own tasks" counts just the tasks assigned to them (and reviews waiting on them); "Whole team" is the full picture. If you never save this, admins get the whole team and everyone else gets only their own tasks. A personal brief is skipped on days when there is nothing for that person. After saving, use 👁 Preview under Automatic Digests to see exactly what each person will receive.</div>
+    <div style="font-size:11px;line-height:1.6;margin-bottom:8px;color:var(--tx2)">Everyone ticked in <b>Who Gets What</b> receives their <b>own</b> message. "Only their own tasks" counts just the tasks assigned to them (and reviews waiting on them); "Whole team" is the full picture. If you never save this, admins get the whole team and everyone else gets only their own tasks. A personal brief is skipped on days when there is nothing for that person. Each person can move their own delivery time inside the sending hours (the 🕒 box at the top of their screen) but cannot switch it off. A daily self-check also messages admins if anyone has no device or pushes fail, and reminds people without a device every 3 days. After saving, use 👁 Preview under Automatic Digests to see exactly what each person will receive.</div>
     ${people||'<div style="font-size:11px;color:var(--tx3)">No active members</div>'}
     <div style="margin-top:8px"><button type="button" class="btn bp bsm" onclick="saveDigestContent()">💾 Save</button></div>
   </div>`;

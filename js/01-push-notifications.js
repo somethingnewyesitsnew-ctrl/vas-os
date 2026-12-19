@@ -329,6 +329,7 @@ async function renderPushStatusPill() {
   if (!host || !CU) return;
   if (!pushSupported()) { host.style.display = 'none'; return; }
 
+  if (!_MP.loaded) await loadMyPrefs();
   const perm = Notification.permission;
   const on = perm === 'granted' && (await isPushSubscribedHere());
   host.style.display = 'inline-flex';
@@ -338,6 +339,7 @@ async function renderPushStatusPill() {
       🔔 Notifications on
       <button onclick="sendTestPush()" style="background:#16a34a;color:#fff;border:none;border-radius:14px;padding:2px 9px;font-size:10px;font-weight:800;cursor:pointer">🧪 Test</button>
     </span>`;
+    host.insertAdjacentHTML('beforeend', briefTimeCtlHTML());
     return;
   }
   const blocked = perm === 'denied';
@@ -345,6 +347,41 @@ async function renderPushStatusPill() {
     🔕 ${blocked ? 'Notifications blocked' : 'Notifications off'}
     <button onclick="${blocked ? "toast('Enable notifications for this site in your browser settings, then reload the page','inf',7000)" : 'subscribeToPush()'}" style="background:#b45309;color:#fff;border:none;border-radius:14px;padding:2px 10px;font-size:10px;font-weight:800;cursor:pointer">${blocked ? 'Fix' : 'Enable'}</button>
   </span>`;
+  host.insertAdjacentHTML('beforeend', briefTimeCtlHTML());
+}
+
+// §01b.5b ── My daily brief time ─────────────────────────────────────────
+// Members choose WHEN their morning brief and weekly report arrive, inside the
+// sending window. There is deliberately no "off": the digests are automatic.
+// Stored by SUPABASE_MIGRATION_automation_and_member_times.sql (member_prefs).
+let _MP = { loaded: false, hour: null };
+async function loadMyPrefs() {
+  if (!CU || !CU.id) return;
+  const rows = await sbQ('member_prefs', 'select=member_id,brief_hour&member_id=eq.' + encodeURIComponent(CU.id));
+  _MP.loaded = true;
+  _MP.hour = (Array.isArray(rows) && rows[0] && Number.isInteger(rows[0].brief_hour)) ? rows[0].brief_hour : null;
+}
+function briefTimeCtlHTML() {
+  const s = Number.isInteger(AUTO_REM_CFG.start_hour) ? AUTO_REM_CFG.start_hour : 8;
+  const e = Number.isInteger(AUTO_REM_CFG.end_hour) ? AUTO_REM_CFG.end_hour : 20;
+  const def = Number.isInteger(Number(APP_CFG.morningBrief?.hour)) ? Number(APP_CFG.morningBrief.hour) : 8;
+  const cur = _MP.hour === null ? def : _MP.hour;
+  let opts = '';
+  for (let h = s; h < e; h++) opts += `<option value="${h}" ${h === cur ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`;
+  if (!opts) return '';
+  return `<span title="The time your daily brief (and your weekly report) arrives. You can change the time, not switch it off." style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;font-size:11px;font-weight:700;color:var(--tx2)">🕒 <select onchange="saveMyBriefHour(this.value)" style="padding:2px 4px;background:var(--s2);border:1px solid var(--bd);border-radius:8px;color:var(--tx);font-size:11px">${opts}</select></span>`;
+}
+async function saveMyBriefHour(v) {
+  if (!CU || !CU.id) return;
+  const h = parseInt(v, 10);
+  const r = await sbRpc('set_member_brief_hour', { p_member_id: CU.id, p_hour: h });
+  if (r && r.ok) {
+    _MP.hour = h;
+    toast(`Your daily brief will arrive at ${String(h).padStart(2, '0')}:00 ✓`, 'ok', 4500);
+  } else {
+    toast((r && r.error) ? 'Could not save: ' + r.error : 'Could not save — ask the admin to run the automation SQL', 'bad', 6000);
+    renderPushStatusPill();
+  }
 }
 
 // §01b.6 ── Team-card badge — who has push on/off ────────────────────────
