@@ -488,47 +488,85 @@ async function sendPushToMember(memberId, eventType, data = {}) {
     const r = await fetch(PUSH_EDGE_FN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
-      body: JSON.stringify({ member_id: member.id, title, body, url }),
+      body: JSON.stringify({ member_id: member.id, title, body, url, kind: eventType, sent_by: CU?.name || '' }),
     });
-    // The function answers 200 even with nothing to send to (no
-    // push_subscriptions row for this member) — surface that in the
-    // console instead of it being silently indistinguishable from a
-    // real successful delivery.
+    // Every attempt is also written to push_log by the function itself
+    // (Settings -> Notification Delivery shows it). The console line is
+    // only a convenience for whoever has DevTools open.
     if (r.ok) {
       const result = await r.json().catch(() => null);
       if (result && result.sent === 0) {
-        console.warn(`sendPushToMember: 0 devices reached for ${member.name} — no active push subscription`);
+        console.warn(`sendPushToMember: 0 devices reached for ${member.name}`, result.no_device ? '(no device has push on)' : (result.errors || result.detail || ''));
       }
+    } else {
+      console.warn(`sendPushToMember: push function answered HTTP ${r.status} for ${member.name}`);
     }
   } catch (e) {
     console.warn('sendPushToMember error:', e); // never block the rest of notifyTG on push failure
   }
 }
 
-async function sendTestPush() {
-  if (!CU) return;
-  toast('Sending test push…', 'inf');
+// Asks the server how it is set up and compares it with this app. Returns
+// { ok, problems:[plain-language reasons], info } and never throws.
+async function pushDiagnose() {
   try {
     const r = await fetch(PUSH_EDGE_FN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
-      body: JSON.stringify({ member_id: CU.id, title: '✅ Digital Plus OS — Test', body: 'If you see this, push notifications are working 🎉', url: appLink('') }),
+      body: JSON.stringify({ diagnose: true }),
     });
-    if (!r.ok) { toast('Edge Function error — deploy send-push first (see Settings)', 'bad'); return; }
-    // The function itself always answers 200, even when there was nothing
-    // to send to — a member with no push_subscriptions row (never
-    // completed subscribing, or their subscription got pruned as dead)
-    // gets { sent: 0 } back with no HTTP-level error at all. Checking
-    // only r.ok used to show "Test sent — check your device" in that case
-    // too, which hid exactly the problem it should have revealed.
+    if (r.status === 401 || r.status === 403) return { ok: false, problems: [`The push function rejected the app's key (HTTP ${r.status}). Check the function's Verify JWT setting and that the app key is the project's anon key.`] };
+    if (r.status === 404) return { ok: false, problems: ['The send-push function is not deployed on this Supabase project.'] };
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d) return { ok: false, problems: [`The push function answered HTTP ${r.status}.`] };
+    if (!d.version) return { ok: false, problems: ['The deployed send-push is the OLD version (no delivery log, hides errors). Paste the new supabase/functions/send-push/index.ts into the dashboard and deploy.'], old: true };
+    const problems = [];
+    if (d.vapid_error) problems.push('Server VAPID setup error: ' + d.vapid_error);
+    if (!d.has_private_key) problems.push('The VAPID_PRIVATE_KEY secret is missing on the server.');
+    if (d.vapid_public_key !== VAPID_PUBLIC_KEY) problems.push('The server\'s public key is different from the key built into the app (server starts with "' + String(d.vapid_public_key || '').slice(0, 8) + '", app starts with "' + VAPID_PUBLIC_KEY.slice(0, 8) + '"). Every push fails until the VAPID_PUBLIC_KEY secret on the server is the app\'s key.');
+    if (/example\.(com|org)/i.test(d.vapid_subject || '')) problems.push('VAPID_SUBJECT is still a placeholder (' + d.vapid_subject + '). Some push services (Apple/iPhone in particular) can reject that: set it to mailto:your real email.');
+    return { ok: problems.length === 0, problems, info: d };
+  } catch (e) {
+    return { ok: false, problems: ['Could not reach the push function: ' + e.message] };
+  }
+}
+
+// memberId optional: an admin can test any member from Settings -> Notification Delivery.
+async function sendTestPush(memberId) {
+  if (!CU) return;
+  const target = (typeof memberId === 'string' && memberId) ? DB.team.find((m) => m.id === memberId) : CU;
+  if (!target) return;
+  const self = target.id === CU.id;
+  toast(`Sending test push to ${self ? 'you' : target.name}…`, 'inf');
+  try {
+    const r = await fetch(PUSH_EDGE_FN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
+      body: JSON.stringify({ member_id: target.id, title: '✅ Digital Plus OS — Test', body: 'If you see this, push notifications are working 🎉', url: appLink(''), kind: 'test', sent_by: CU.name }),
+    });
+    if (!r.ok) {
+      const dg = await pushDiagnose();
+      toast((dg.problems && dg.problems[0]) || `Edge Function error (HTTP ${r.status}) — check the send-push function`, 'bad', 10000);
+      return;
+    }
     let result = null;
     try { result = await r.json(); } catch (e) {}
     if (result && result.sent > 0) {
-      toast(`Test sent to ${result.sent} device${result.sent>1?'s':''} — check your device`, 'ok', 6000);
+      toast(`Test sent to ${result.sent} device${result.sent > 1 ? 's' : ''}${self ? ' — check your device' : ' of ' + target.name}${result.failed ? ` (${result.failed} failed)` : ''}`, 'ok', 6000);
+    } else if (result && result.no_device) {
+      toast(self
+        ? 'No device is registered for your account — tap "Enable" on the notification pill and allow notifications'
+        : `${target.name} has no device with notifications on. They need to open the app once and tap Enable.`, 'bad', 9000);
+    } else if (result && result.failed > 0) {
+      const dg = await pushDiagnose();
+      const e0 = result.errors && result.errors[0];
+      toast('Push failed — ' + ((dg.problems && dg.problems[0]) || (e0 ? `${e0.device}: ${e0.status || ''} ${e0.error}` : 'the push service refused it')), 'bad', 11000);
     } else {
-      toast('No active push subscription found for your account — tap "Enable" on the notification pill and grant permission again', 'bad', 8000);
+      const dg = await pushDiagnose();
+      toast((dg.problems && dg.problems[0]) || 'No device was reached', 'bad', 9000);
     }
   } catch (e) {
     toast('Could not reach the push function — deploy send-push first', 'bad');
   }
+  try { if (typeof loadNotifDelivery === 'function' && document.getElementById('nd-log')) setTimeout(loadNotifDelivery, 1500); } catch (e) {}
 }

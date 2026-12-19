@@ -146,7 +146,9 @@ let APP_CFG={
   // Warn before assigning to someone with this many open / overdue tasks
   workload:{open:8,overdue:3},
   // null = never customised -> built-in admin behaviour; see recipientFlagFor() in 04
-  recipientAccess:null
+  recipientAccess:null,
+  // Per-member content of the morning brief / weekly report (SUPABASE_MIGRATION_push_log_and_member_digests.sql)
+  digestContent:null
 };
 function getServiceTestAreas(){
   const a=APP_CFG.serviceTestAreas;
@@ -170,6 +172,7 @@ async function loadAppSettings(){
       if(r.key==='weekly_report'&&obj(r.value)) APP_CFG.weeklyReport={...APP_CFG.weeklyReport,...r.value};
       if(r.key==='workload_warning'&&obj(r.value)) APP_CFG.workload={...APP_CFG.workload,...r.value};
       if(r.key==='recipient_access'&&obj(r.value)&&obj(r.value.people)) APP_CFG.recipientAccess=r.value;
+      if(r.key==='digest_content'&&obj(r.value)&&obj(r.value.people)) APP_CFG.digestContent=r.value;
     });
   }catch(e){ console.warn('loadAppSettings failed',e); }
 }

@@ -225,6 +225,8 @@ function rSettings(el){
       </div>
     </div>
 
+    ${notifDeliveryCardHTML()}
+
     <div class="card" style="margin-bottom:12px">
       <div class="ct"><span class="ct-t">👥 Who Gets What</span><span style="font-size:10px;color:var(--tx3);font-weight:400">Choose exactly which people receive or see each thing</span></div>
       ${APP_CFG.recipientAccess
@@ -243,6 +245,8 @@ function rSettings(el){
       <div style="font-size:10px;color:var(--tx3);margin:8px 0 10px;line-height:1.6">Receive: Morning brief, Escalations and Weekly report come from the server (even when the app is closed); Admin alerts are the notifications/pushes sent to admins (for example a deleted task or a rescheduled meeting); Access requests are things waiting for approval (for example Library access). See: <b>Login history</b> is the login-reminder history in member details; <b>Settings</b> is this page. Only admins can be given the See items. You always keep your own Settings access.</div>
       <button type="button" class="btn bp bsm" onclick="saveRecipientAccess()">💾 Save</button>
     </div>
+
+    ${digestContentCardHTML()}
 
     <div class="card" style="margin-bottom:12px">
       <div class="ct"><span class="ct-t">📬 Automatic Digests</span><span style="font-size:10px;color:var(--tx3);font-weight:400">Sent by the server, even when the app is closed, to the people you tick in Who Gets What</span></div>
@@ -350,6 +354,7 @@ function rSettings(el){
 
   loadWeeklyReminderTable();
   loadDigestLog();
+  loadNotifDelivery();
 
   // Push notification toggle box — reflects this device's actual subscription state
   if(typeof updatePushToggleUI==='function') updatePushToggleUI();
@@ -877,4 +882,162 @@ window.downloadLocalBackup=(id)=>{
   a.href=url;a.download=`VAS_OS_snapshot_${snap.created_at.split('T')[0]}.json`;
   document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
   toast('Snapshot downloaded ✓','ok');
+};
+
+
+// ── Notification Delivery: who has push on, and what was sent to whom ─────
+// Reads push_log (written by the send-push function, one row per device, and
+// by the server digests for the in-app copy) and push_subscriptions.
+let _ND={subs:[],log:null};
+function uaLabel(ua){
+  const u=ua||''; let os='Device';
+  if(/iPhone|iPad|iPod/i.test(u)) os='iPhone/iPad'; else if(/Android/i.test(u)) os='Android';
+  else if(/Windows/i.test(u)) os='Windows'; else if(/Mac OS X|Macintosh/i.test(u)) os='Mac'; else if(/Linux/i.test(u)) os='Linux';
+  let br='';
+  if(/Edg\//i.test(u)) br='Edge'; else if(/Firefox|FxiOS/i.test(u)) br='Firefox'; else if(/SamsungBrowser/i.test(u)) br='Samsung Internet';
+  else if(/Chrome|CriOS/i.test(u)) br='Chrome'; else if(/Safari/i.test(u)) br='Safari';
+  return br?os+' '+br:os;
+}
+function ndBadge(r){
+  const st=r.status;
+  const mk=(bg,fg,t,title)=>`<span title="${escapeHtml(title||'')}" style="background:${bg};color:${fg};font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap">${t}</span>`;
+  if(st==='sent') return mk('#dcfce7','#16a34a','✅ Sent','Accepted by the push service for this device');
+  if(st==='failed') return mk('#fee2e2','#dc2626','❌ Failed',r.error||'');
+  if(st==='no_device') return mk('#fef3c7','#b45309','📵 No device','This member has no device with notifications on');
+  if(st==='recorded') return mk('var(--s2)','var(--tx2)','📥 In app','Saved to their notification bell');
+  return mk('var(--s2)','var(--tx3)',escapeHtml(st||'?'),'');
+}
+function notifDeliveryCardHTML(){
+  return `<div class="card" style="margin-bottom:12px">
+    <div class="ct"><span class="ct-t">🔔 Notification Delivery</span><span style="font-size:10px;color:var(--tx3);font-weight:400">Who has notifications on, and exactly what was sent to whom</span></div>
+    <div id="nd-server" style="font-size:11px;line-height:1.6;margin-bottom:10px;color:var(--tx3)">Checking the push server…</div>
+    <div id="nd-members" style="overflow-x:auto"></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 6px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--tx3);text-transform:uppercase">Recent notifications</div>
+      <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tx2)"><input type="checkbox" id="nd-problems" onchange="renderNotifDeliveryLog()"> Problems only</label>
+      <button type="button" class="btn bg2 bxs" onclick="loadNotifDelivery()">↻ Refresh</button>
+    </div>
+    <div id="nd-log" style="font-size:11px;color:var(--tx3)">Loading…</div>
+  </div>`;
+}
+async function loadNotifDelivery(){
+  if(!document.getElementById('nd-log')) return;
+  const [subs,log,dg,health]=await Promise.all([
+    sbQ('push_subscriptions','select=member_id,user_agent,created_at'),
+    sbQ('push_log','order=created_at.desc&limit=150'),
+    (typeof pushDiagnose==='function')?pushDiagnose():Promise.resolve(null),
+    sbRpc('push_server_health',{})
+  ]);
+  _ND={subs:Array.isArray(subs)?subs:[],log:Array.isArray(log)?log:null};
+  renderNotifDeliveryServer(dg,health);
+  renderNotifDeliveryMembers();
+  renderNotifDeliveryLog();
+}
+function renderNotifDeliveryServer(dg,health){
+  const el=document.getElementById('nd-server'); if(!el) return;
+  const out=[];
+  if(dg){
+    if(dg.ok) out.push(`<div style="color:var(--g)">✓ Push server is set up correctly (keys match, ${dg.info.subscriptions>=0?dg.info.subscriptions+' device'+(dg.info.subscriptions===1?'':'s')+' registered':'devices unknown'}).</div>`);
+    else out.push(dg.problems.map(t=>`<div style="color:var(--r,#dc2626)">⚠️ ${escapeHtml(t)}</div>`).join(''));
+  }
+  if(health&&health.ok&&Array.isArray(health.responses)&&health.responses.length){
+    const bad=health.responses.filter(x=>!(x.status_code>=200&&x.status_code<300));
+    const good=health.responses.filter(x=>x.status_code>=200&&x.status_code<300).reduce((a,x)=>a+Number(x.n||0),0);
+    if(bad.length) out.push(`<div style="color:var(--r,#dc2626)">⚠️ The server's own sends (briefs, reminders) got errors in the last 6 hours: ${bad.map(x=>`${x.n}× HTTP ${x.status_code??'no answer'}${x.sample?' ('+escapeHtml(String(x.sample).slice(0,80))+')':''}`).join(', ')}. ${good?good+' went through.':''}</div>`);
+    else out.push(`<div style="color:var(--tx3)">Server sends in the last 6 hours: ${good} reached the push function.</div>`);
+  }
+  if(_ND.log===null) out.push(`<div style="color:var(--r,#dc2626)">The delivery log is not available yet: run <code style="background:var(--s);padding:1px 4px;border-radius:3px">SUPABASE_MIGRATION_push_log_and_member_digests.sql</code> once in Supabase.</div>`);
+  el.innerHTML=out.join('')||'<div>No information from the push server.</div>';
+}
+function renderNotifDeliveryMembers(){
+  const host=document.getElementById('nd-members'); if(!host) return;
+  const active=DB.team.filter(m=>(m.status||'Active')==='Active').sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const rows=active.map(m=>{
+    const devs=_ND.subs.filter(x=>String(x.member_id)===String(m.id));
+    const last=(_ND.log||[]).find(l=>String(l.member_id)===String(m.id)&&l.channel==='push');
+    const devTxt=devs.length?devs.map(d=>escapeHtml(uaLabel(d.user_agent))).join(', '):'<span style="color:var(--r,#dc2626)">none</span>';
+    return `<tr style="border-top:1px solid var(--bd)">
+      <td style="padding:6px 8px;font-weight:600;color:var(--tx)">${escapeHtml(m.name)}${m.id===CU?.id?' <span style="font-weight:400;color:var(--tx3)">(you)</span>':''}</td>
+      <td style="padding:6px 8px">${devs.length?'🔔 ':'🔕 '}${devs.length} · ${devTxt}</td>
+      <td style="padding:6px 8px">${last?ndBadge(last)+` <span style="color:var(--tx3)">${fr(last.created_at)}</span>`+(last.status==='failed'&&last.error?`<div style="color:var(--tx3);font-size:10px;max-width:260px">${escapeHtml(String(last.error).slice(0,110))}</div>`:''):'<span style="color:var(--tx3)">nothing yet</span>'}</td>
+      <td style="padding:6px 8px"><button type="button" class="btn bg2 bxs" onclick="sendTestPush('${m.id}')">🧪 Test</button></td>
+    </tr>`;
+  }).join('');
+  host.innerHTML=`<table style="border-collapse:collapse;width:100%;min-width:560px;font-size:11px">
+    <thead><tr style="color:var(--tx3);font-weight:700;text-align:left"><th style="padding:6px 8px">Person</th><th style="padding:6px 8px">Devices with push on</th><th style="padding:6px 8px">Last push</th><th style="padding:6px 8px"></th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="4" style="padding:8px;color:var(--tx3)">No active members</td></tr>'}</tbody></table>
+    <div style="font-size:10px;color:var(--tx3);margin-top:6px;line-height:1.6">"Sent" means the push service accepted it for that device. A person with <b>no devices</b> never receives pushes: they must open the app once and tap Enable on the 🔔 pill (iPhone: the app must be added to the Home Screen first).</div>`;
+}
+function renderNotifDeliveryLog(){
+  const host=document.getElementById('nd-log'); if(!host) return;
+  if(_ND.log===null){ host.textContent='Not available yet.'; return; }
+  const onlyBad=!!document.getElementById('nd-problems')?.checked;
+  const rows=_ND.log.filter(r=>!onlyBad||r.status==='failed'||r.status==='no_device').slice(0,40);
+  host.innerHTML=rows.length?rows.map(r=>`<div style="padding:6px 0;border-bottom:1px solid var(--bd)">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="color:var(--tx3)">${fdt(r.created_at)}</span> <b style="color:var(--tx)">${escapeHtml(r.member_name||'?')}</b> ${ndBadge(r)}${r.device?` <span style="color:var(--tx3)">${escapeHtml(r.device)}</span>`:''}${r.sent_by?` <span style="color:var(--tx3)">· from ${escapeHtml(r.sent_by)}</span>`:''}</div>
+    <div style="color:var(--tx2);margin-top:2px">${escapeHtml(r.title||'')}${r.body?' — '+escapeHtml(String(r.body).slice(0,140)):''}</div>
+    ${r.status==='failed'&&r.error?`<div style="color:var(--r,#dc2626);font-size:10px;margin-top:1px">${r.http_status?'HTTP '+r.http_status+': ':''}${escapeHtml(String(r.error).slice(0,200))}</div>`:''}
+  </div>`).join(''):(onlyBad?'No problems recorded 🎉':'Nothing logged yet. Press 🧪 Test on a person above.');
+}
+
+// ── What each person gets (morning brief / weekly report content) ────────
+// Saved as app_settings key digest_content; the server reads it when it builds
+// each person's own message (SUPABASE_MIGRATION_push_log_and_member_digests.sql).
+const DC_BRIEF=[['overdue','Overdue'],['today','Due today'],['review','Waiting for review'],['help','Needs help'],['idle','Not logged in (team only)']];
+const DC_WEEKLY=[['summary','The numbers'],['top','Top performers (team only)'],['attn','Overdue by person (team only)']];
+function dcGet(m,kind){
+  const c=APP_CFG.digestContent?.people?.[m.id]?.[kind];
+  if(c&&typeof c==='object') return {scope:c.scope==='team'?'team':'mine',sections:c.sections||{}};
+  const admin=m.access==='Admin', all=(kind==='brief'?DC_BRIEF:DC_WEEKLY).map(x=>x[0]);
+  const keep=admin?all:(kind==='brief'?['overdue','today','review','help']:['summary']);
+  const sections={}; keep.forEach(k=>sections[k]=true);
+  return {scope:admin?'team':'mine',sections};
+}
+function digestContentCardHTML(){
+  const active=DB.team.filter(m=>(m.status||'Active')==='Active').sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const kinds=[['brief','☀️ Morning brief',DC_BRIEF],['weekly','📊 Weekly report',DC_WEEKLY]];
+  const sel='padding:4px 6px;background:var(--s2);border:1px solid var(--bd);border-radius:6px;color:var(--tx);font-size:11px';
+  const people=active.map(m=>{
+    const cells=kinds.map(([kind,label,secs])=>{
+      if(!raChecked(m,kind)) return `<div style="flex:1;min-width:230px;font-size:11px;color:var(--tx3)"><b>${label}</b><br>Not ticked in Who Gets What, so nothing is sent.</div>`;
+      const c=dcGet(m,kind);
+      return `<div style="flex:1;min-width:230px">
+        <div style="font-size:11px;font-weight:700;color:var(--tx);margin-bottom:4px">${label}
+          <select id="dc-${m.id}-${kind}-scope" style="${sel};margin-left:6px"><option value="mine" ${c.scope==='mine'?'selected':''}>Only their own tasks</option><option value="team" ${c.scope==='team'?'selected':''}>Whole team</option></select></div>
+        <div style="display:flex;flex-wrap:wrap;gap:3px 12px">${secs.map(([k,t])=>`<label style="font-size:11px;color:var(--tx2);display:flex;align-items:center;gap:4px"><input type="checkbox" id="dc-${m.id}-${kind}-${k}" ${c.sections[k]?'checked':''}> ${t}</label>`).join('')}</div>
+      </div>`;
+    }).join('');
+    return `<div style="padding:10px 0;border-top:1px solid var(--bd)">
+      <div style="font-size:12px;font-weight:700;color:var(--tx);margin-bottom:6px">${escapeHtml(m.name)}<span style="font-weight:400;color:var(--tx3)"> · ${escapeHtml(m.role||'')}${m.access==='Admin'?' · Admin':''}</span></div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">${cells}</div></div>`;
+  }).join('');
+  return `<div class="card" style="margin-bottom:12px">
+    <div class="ct"><span class="ct-t">🎯 What Each Person Gets</span><span style="font-size:10px;color:var(--tx3);font-weight:400">Choose what goes into each person's own morning brief and weekly report</span></div>
+    <div style="font-size:11px;line-height:1.6;margin-bottom:8px;color:var(--tx2)">Everyone ticked in <b>Who Gets What</b> receives their <b>own</b> message. "Only their own tasks" counts just the tasks assigned to them (and reviews waiting on them); "Whole team" is the full picture. If you never save this, admins get the whole team and everyone else gets only their own tasks. A personal brief is skipped on days when there is nothing for that person. After saving, use 👁 Preview under Automatic Digests to see exactly what each person will receive.</div>
+    ${people||'<div style="font-size:11px;color:var(--tx3)">No active members</div>'}
+    <div style="margin-top:8px"><button type="button" class="btn bp bsm" onclick="saveDigestContent()">💾 Save</button></div>
+  </div>`;
+}
+window.saveDigestContent=async()=>{
+  if(!canOpenSettings()) return;
+  const people={...(APP_CFG.digestContent?.people||{})};   // keep entries of people not shown right now
+  DB.team.filter(m=>(m.status||'Active')==='Active').forEach(m=>{
+    const entry={...(people[m.id]||{})};
+    [['brief',DC_BRIEF],['weekly',DC_WEEKLY]].forEach(([kind,secs])=>{
+      const sc=document.getElementById(`dc-${m.id}-${kind}-scope`); if(!sc) return;
+      const sections={}; secs.forEach(([k])=>{ if(document.getElementById(`dc-${m.id}-${kind}-${k}`)?.checked) sections[k]=true; });
+      entry[kind]={scope:sc.value==='team'?'team':'mine',sections};
+    });
+    if(Object.keys(entry).length) people[m.id]=entry;
+  });
+  const nothing=DB.team.filter(m=>(m.status||'Active')==='Active').filter(m=>['brief','weekly'].some(k=>{const e=people[m.id]?.[k]; return e&&raChecked(m,k)&&!Object.keys(e.sections||{}).length;})).map(m=>m.name);
+  if(nothing.length&&!confirm('Nothing is ticked for some digests of:\n'+nothing.join(', ')+'\n\nThey will receive nothing for those. Save anyway?')) return;
+  const value={people,saved_by:CU.name,saved_at:new Date().toISOString()};
+  showSaving(true);
+  const r=await saveAppSetting('digest_content',value);
+  showSaving(false);
+  if(!r){ toast('Could not save — run SUPABASE_MIGRATION_app_settings.sql in Supabase first','bad',7000); return; }
+  APP_CFG.digestContent=value;
+  logAction('Settings Updated',`${esc(CU.name)} changed what each person gets in the morning brief and weekly report`,'Info','What Each Person Gets','');
+  toast('Saved — each person will get exactly what you ticked ✓','ok',4500);
 };
