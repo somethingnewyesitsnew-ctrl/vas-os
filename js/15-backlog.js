@@ -11,6 +11,7 @@ function rBacklog(el){
   }
 }
 
+// Opens a backlog idea in the side panel.
 window.openBacklog=(id)=>{
   const b=DB.backlog.find(bl=>bl.id===id);if(!b)return;
   const cc={'New Idea':'#64748b','Under Review':'#ca8a04','Approved':'#16a34a','Converted to Task':'#2563eb','Parked':'#ea580c','Rejected':'#dc2626'};
@@ -34,8 +35,11 @@ window.openBacklog=(id)=>{
   document.getElementById('sp-bd').innerHTML=body;
   document.getElementById('sp-pnl').classList.add('open');
 };
+// Changes the status of a backlog idea.
 window.chBLStatus=(id,status)=>{const b=DB.backlog.find(bl=>bl.id===id);if(b){b.status=status;toast(`Status → ${status}`,'ok');openBacklog(id);if(page==='backlog')nav('backlog',document.querySelector('.ni.on'));}};
+// Saves the notes of a backlog idea.
 window.saveBLNotes=(id)=>{const b=DB.backlog.find(bl=>bl.id===id);const n=document.getElementById('bl-n')?.value;if(b&&n!==undefined){b.notes=n;toast('Saved','ok');}};
+// Converts a backlog idea into a task.
 window.convertBL=(id)=>{
   const b=DB.backlog.find(bl=>bl.id===id);if(!b)return;
   const t={id:'t'+gid(),title:b.title,status:'New',priority:b.priority,type:({Feature:'Feature','Bug Report':'Bug Fix','Process Improvement':'Research',Infrastructure:'Maintenance','Content Strategy':'Content',Design:'Design',Research:'Research'}[b.cat]||'Feature'),assignedTo:'',reviewer:'',service:'',operator:'',reqBy:b.by,due:'',est:null,actual:null,what:'',tech:'',rejReason:'',tsCreated:now(),tsOpened:null,tsStarted:null,tsSubmitted:null,tsReviewed:null,tsArchived:null,rejections:[],desc:b.desc+(b.why?'\n\nWhy: '+b.why:''),respH:null,workH:null,revH:null,cycleH:null};

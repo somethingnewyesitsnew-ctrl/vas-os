@@ -45,8 +45,10 @@ async function doLogin(){
   logAction('Login',`${esc(CU.name)} logged in`,'Info');
   startApp();
 }
+// Empty function kept so older calls do not break.
 function buildQuickBtns(){}
 
+// Starts the app after login: hides the login screen, shows the app and sets up the user's avatar and the rest of the interface.
 async function startApp(){
   document.getElementById('login').style.display='none';
   document.getElementById('app').classList.add('on');
@@ -101,9 +103,11 @@ async function startApp(){
     // Always show own tasks + meetings + comments + archive + docs (they
     // start hidden in HTML) — see first-pass comment above for why.
     ['nav-at','nav-mt','nav-mo','nav-cm','nav-arc','nav-doc'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='';});
+    // Shows a sidebar item when the user has the given permission.
     const showIf2=(navId,perm)=>{const el2=document.getElementById(navId);if(el2)el2.style.display=canDo(perm)?'':'none';};
     showIf2('nav-hrc','hrComs'); showIf2('nav-ann','announcements');
     showIf2('nav-hr','hrComs'); showIf2('nav-svct','svcTest');
+    // Stricter version of showIf2 for permission-gated pages.
     const showIf2Strict=(navId,perm)=>{const el2=document.getElementById(navId);if(el2)el2.style.display=canDoStrict(perm)?'':'none';};
     showIf2Strict('nav-lib','library');
     showIf2Strict('nav-pr','projects');
@@ -276,6 +280,7 @@ function startAutoTaskReminders(){
   if(CU?.autoRemindersActive===false) return;
   const intervalMs=Math.max(1,AUTO_REM_CFG.interval_hours||4)*3600000;
 
+  // Sends the logged-in user's task check-in reminders, at most once per interval (the last run is remembered in localStorage).
   function checkAndSend(){
     if(!CU||!DB.tasks) return;
     const LAST_KEY='vas_auto_rem_last_'+CU.id;
@@ -324,9 +329,11 @@ function applySettingsNavAccess(){
   const el=document.getElementById('nav-st'); if(!el) return;
   el.style.display=canOpenSettings()?'':'none';
 }
+// Starts the periodic check for members with login reminders switched on who have not logged in for the configured number of days.
 function startLoginReminderCheck(){
   if(!CU) return;
   const busy=new Set();
+  // One pass of the login-reminder check.
   async function run(){
     if(!CU||!DB.team?.length) return;
     const DAY=86400000, nowMs=Date.now(), threshold=getLoginReminderDays()*DAY;
@@ -364,6 +371,7 @@ function startLoginReminderCheck(){
   setInterval(run,30*60*1000);
 }
 
+// Starts the timer that fires reminders (to-dos, task alerts, service tests) for the current user and remembers which already fired.
 function startReminderChecker(){
   const FIRED_KEY='vas_reminded_'+CU?.name;
   const fired=new Set(JSON.parse(localStorage.getItem(FIRED_KEY)||'[]'));
@@ -371,6 +379,7 @@ function startReminderChecker(){
   const SVC_TEST_FIRED_KEY='vas_svctest_fired_'+localDateStr();
   const svcTestFired=new Set(JSON.parse(localStorage.getItem(SVC_TEST_FIRED_KEY)||'[]'));
 
+  // Fires reminders for the current user's own to-dos that are due.
   function checkReminders(){
     if(!CU||!DB.todos)return;
     const now2=new Date();
@@ -397,6 +406,7 @@ function startReminderChecker(){
     // ── Auto task reminders ──────────────────────────────────────────
     const TASK_REM_KEY='vas_task_rem_'+CU?.id+'_'+localDateStr();
     const taskRemFired=new Set(JSON.parse(localStorage.getItem(TASK_REM_KEY)||'[]'));
+    // Saves which task reminders already fired, so they are not repeated.
     function saveTaskRemFired(){localStorage.setItem(TASK_REM_KEY,JSON.stringify([...taskRemFired]));}
     const myActiveTasks=DB.tasks.filter(t=>(t.assignedTo===CU?.id||(t.assignees||[]).includes(CU?.id))&&['New','In Progress'].includes(t.status));
     myActiveTasks.forEach(t=>{
@@ -539,6 +549,7 @@ function startReminderChecker(){
   setInterval(checkReminders, 30000);
 }
 
+// Logs the logout, stops live notifications, clears the user and shows the login screen.
 function doLogout(){logAction('Logout',`${esc(CU.name)} logged out`,'Info');if(typeof stopRealtimeNotifs==='function')stopRealtimeNotifs();CU=null;document.getElementById('app').classList.remove('on');document.getElementById('login').style.display='flex';}
 
 // ══════════════════════════════════════════════════════

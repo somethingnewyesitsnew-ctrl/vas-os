@@ -2,7 +2,9 @@
 function getMemberTypes(){
   try{const s=localStorage.getItem(MT_KEY);return s?JSON.parse(s):MT_DEFAULTS;}catch(e){return MT_DEFAULTS;}
 }
+// Saves the custom member types to localStorage.
 function saveMemberTypes(t){localStorage.setItem(MT_KEY,JSON.stringify(t));}
+// Permissions of a member type, or null if the type is unknown.
 function getMTPerms(memberType){
   if(!memberType)return null;
   const types=getMemberTypes();
@@ -50,6 +52,7 @@ function canDoStrict(perm){ return memberHasPerm(CU,perm); }
 function isLegacyAdminMember(m){
   return !!m&&(m.access==='Admin'||FULL.includes(m.name)||AROLES.includes(m.role));
 }
+// Whether a member is ticked for a given alert, digest or permission in Who Gets What. Before anything is customised it falls back to the old admin-only rule.
 function recipientFlagFor(m,key,legacyFn){
   if(!m) return false;
   const ra=APP_CFG.recipientAccess;
@@ -57,8 +60,11 @@ function recipientFlagFor(m,key,legacyFn){
   if(key==='settings'&&FULL.includes(m.name)) return true;                  // founders can never be locked out of Settings
   return ra.people?.[m.id]?.[key]===true;
 }
+// True if the current user is set to receive admin alerts.
 const canReceiveAdminAlerts=()=>recipientFlagFor(CU,'alerts');
+// True if the current user is an admin allowed to see the login log.
 const canSeeLoginLog=()=>isAdmin()&&recipientFlagFor(CU,'loginlog');
+// True if the current user is an admin allowed to open and change Settings.
 const canOpenSettings=()=>isAdmin()&&recipientFlagFor(CU,'settings');
 
 // Admin-only summary of which team members currently have access to a

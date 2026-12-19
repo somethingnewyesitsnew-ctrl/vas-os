@@ -14,6 +14,7 @@
 const REALTIME_NOTIF_TYPES=['Task Assigned','Task Started','Task Submitted','Review Needed','Task Approved','Task Rejected','Task Deleted','Status Changed','Re-Estimate','Help Request','Help Accepted','Mention','Reminder','Comment','Meeting Created','Meeting Started','Meeting Ended','Meeting Cancelled','Meeting Rescheduled','Service Test Completed','Normal Announcement','Important Announcement','Urgent Announcement'];
 let _rtChannel=null;
 
+// Subscribes this session to live notifications for the logged-in user (only once per session; warns if the Supabase SDK did not load).
 function startRealtimeNotifs(){
   if(!CU||_rtChannel)return; // not logged in, or already subscribed this session
   if(!sbClient){
@@ -41,6 +42,7 @@ function startRealtimeNotifs(){
     });
 }
 
+// Unsubscribes from live notifications (on logout).
 function stopRealtimeNotifs(){
   if(_rtChannel&&sbClient){ sbClient.removeChannel(_rtChannel); _rtChannel=null; }
 }
@@ -53,6 +55,7 @@ function stopRealtimeNotifs(){
 // the same way the task-specific list pages do.
 const REALTIME_RERENDER_PAGES=['dash','mytasks','alltasks','toreview','helprequests','meetings','svctest','comments','reminders','announcements','hrcoms'];
 
+// Handles a notification row received live: adds it to the user's bell if it is addressed to them (or is an admin broadcast) and is not their own action, then refreshes the screen.
 async function handleRealtimeNotif(payload){
   const row=payload?.new;
   if(!row||!CU)return;
@@ -133,6 +136,7 @@ async function loadNotifs(){
 
 // ── External notify sheet (Telegram auto-sent + Email manual link) ────
 window._notifyMembers={};
+// Opens the share sheet to tell assignees about a task through email or WhatsApp, for members who have contact details.
 function showExternalNotifySheet(memberIds, taskTitle, taskDesc, taskId){
   const members=memberIds.map(id=>DB.team.find(m=>m.id===id)).filter(Boolean).filter(m=>m.telegram||m.email);
   if(!members.length) return;
@@ -185,6 +189,7 @@ function showExternalNotifySheet(memberIds, taskTitle, taskDesc, taskId){
   setTimeout(()=>document.getElementById('ext-notify-sheet')?.remove(),60000);
 }
 
+// Opens the email link prepared for a member, or warns if they have no email.
 window.openNotifyEmail=(safeId)=>{
   const url=window._notifyMembers?.[safeId]?.email;
   if(url) window.open(url,'_blank'); else toast('No email for this member','bad');
@@ -201,6 +206,7 @@ window.openNotifyEmail=(safeId)=>{
 // ── Tag-style multi-assignee picker ──────────────────────────────────
 let _selectedAssignees = []; // array of member ids
 
+// Initialises the assignee picker with the already selected people.
 function initAssignPicker(preselected=[]) {
   _selectedAssignees = [...preselected];
   renderAssignTags();
@@ -222,6 +228,7 @@ function workloadLevel(w) {
   if (w.open >= Math.ceil(c.open * 0.7) || w.overdue >= 1) return 'busy';
   return 'ok';
 }
+// Shows each selected person's current workload under the assignee field.
 function renderWorkloadHint() {
   const anchor = document.getElementById('tf-assign-wrap');
   if (!anchor) return;
@@ -250,6 +257,7 @@ function confirmWorkload(alreadyAssigned = []) {
   return confirm(heavy.map(h => `${h.m.name} already has ${h.w.open} open task${h.w.open === 1 ? '' : 's'} (${h.w.overdue} overdue).`).join('\n') + '\n\nAssign anyway?');
 }
 
+// Draws the selected assignees as removable tags.
 function renderAssignTags() {
   const wrap = document.getElementById('tf-assign-tags');
   if (!wrap) return;
@@ -265,11 +273,13 @@ function renderAssignTags() {
   renderWorkloadHint();
 }
 
+// Removes one assignee from the selection.
 function removeAssignTag(id) {
   _selectedAssignees = _selectedAssignees.filter(x => x !== id);
   renderAssignTags();
 }
 
+// Filters the assignee dropdown by the typed text, hiding people already selected.
 function filterAssignSearch(q) {
   const drop = document.getElementById('tf-assign-drop');
   if (!drop) return;
@@ -287,6 +297,7 @@ function filterAssignSearch(q) {
   ).join('');
 }
 
+// Adds one person to the selected assignees.
 function addAssignTag(id) {
   if (!_selectedAssignees.includes(id)) {
     _selectedAssignees.push(id);
@@ -299,15 +310,18 @@ function addAssignTag(id) {
   setTimeout(() => inp && inp.focus(), 50);
 }
 
+// Shows the assignee dropdown.
 function showAssignDrop() {
   filterAssignSearch(document.getElementById('tf-assign-search')?.value || '');
 }
 
+// Hides the assignee dropdown.
 function hideAssignDrop() {
   const drop = document.getElementById('tf-assign-drop');
   if (drop) drop.style.display = 'none';
 }
 
+// Returns a copy of the selected assignee ids.
 function getSelectedAssignees() {
   return [..._selectedAssignees];
 }

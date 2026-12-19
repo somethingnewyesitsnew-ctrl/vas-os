@@ -12,6 +12,7 @@
 
 // ── Version badge — informational only, not a link ──────────────────────
 (function(){
+  // Removes the click action and tooltip of the version badge in the sidebar.
   function killVersionBadgeClick(){
     const el=document.getElementById('sb-version-badge');
     if(!el)return;
@@ -61,6 +62,7 @@ function dchip(prior,key,curr,invert){
   return deltaChip(curr,prior[key],invert);
 }
 
+// Inline SVG icon by name.
 function icon(name,size=14){
   const paths={
     building:'<path d="M3 21V7l7-4v18M14 21V11l7 4v6"/><path d="M9 9h.01M9 13h.01M9 17h.01"/>',
@@ -102,6 +104,7 @@ function svgLineChart(categories,series){
   return `<div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${grid}${paths}${labels}</svg><div style="display:flex;gap:16px;margin-top:8px;flex-wrap:wrap">${legend}</div></div>`;
 }
 
+// Horizontal bar chart HTML from a list of {label, value}.
 function svgHBar(items,opts={}){
   const max=Math.max(1,...items.map(i=>i.value));
   return items.map(i=>{
@@ -114,6 +117,7 @@ function svgHBar(items,opts={}){
   }).join('')||`<div style="font-size:12px;color:var(--tx3);text-align:center;padding:14px 0">No data</div>`;
 }
 
+// SVG donut chart for the dashboard from {value, colour} slices (replaces the older donut).
 function svgDonutChart(data,size=108){
   const total=data.reduce((s,d)=>s+d.v,0);
   const r=size/2-10,cx=size/2,cy=size/2,c=2*Math.PI*r;
@@ -140,6 +144,7 @@ function svgDonutChart(data,size=108){
   </div>`;
 }
 
+// Half-circle gauge SVG showing a percentage with a label.
 function riskGaugeArc(pct,color,label,sub){
   const r=48,cx=60,cy=58,totalLen=Math.PI*r;
   const dash=Math.max(0,Math.min(100,pct))/100*totalLen;
@@ -151,6 +156,7 @@ function riskGaugeArc(pct,color,label,sub){
   </svg>`;
 }
 
+// Rows showing each team member's current load with critical, high and overdue counts.
 function teamLoadRows(teamLoad,maxLoad){
   if(!teamLoad.length) return `<div style="padding:16px;text-align:center;font-size:12px;color:var(--tx3)">No active task assignments</div>`;
   return teamLoad.map(({m,count,criticalL,highL,overdueL})=>{
@@ -177,6 +183,7 @@ function teamLoadRows(teamLoad,maxLoad){
   }).join('');
 }
 
+// Small bar chart columns, coloured by value.
 function miniBarColumns(items,opts={}){
   const h=opts.height||64;
   const cols=items.map(it=>{
@@ -190,6 +197,7 @@ function miniBarColumns(items,opts={}){
   return `<div style="display:flex;align-items:flex-end;gap:5px;height:${h}px;margin-bottom:6px">${cols}</div><div style="display:flex;gap:5px">${labels}</div>`;
 }
 
+// Countdown badge to a project's target date (completed projects show a done badge).
 function projectCountdown(pr){
   if(!pr.targetDate) return '';
   if(pr.status==='Completed') return `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:var(--g);background:var(--gb);padding:2px 9px;border-radius:100px">✓ Completed</span>`;
@@ -209,6 +217,7 @@ function rProjects(el){
   const allFields=[...new Set(DB.projects.map(p=>p.field_of_work).filter(Boolean))];
   const STATUS_CHIPS=['All','Active','Planning','On Hold','Completed','At Risk'];
 
+  // Draws the projects page with chips and filters (replaces the older render).
   function render(){
     const chipSel=document.getElementById('prf-chip')?.dataset.val||'All';
     const fCo=document.getElementById('prf-co')?.value||'';
@@ -318,6 +327,7 @@ function rProjects(el){
     el.innerHTML=h;
   }
   window._rPr=render;
+  // Sets the selected project filter chip and redraws.
   window._rPrChip=function(s){
     const hid=document.getElementById('prf-chip'); if(hid) hid.dataset.val=s;
     render();
@@ -611,6 +621,7 @@ function rDash(el){
     // so the member can tell at a glance where they stand on that metric,
     // independent of the overall Member Notice grade above.
     function statusLevel(kind,val){
+      // Builds a status object (label, colour, arrow).
       const T=(label,c,arrow)=>({label,c,arrow});
       switch(kind){
         case 'load':
@@ -638,6 +649,7 @@ function rDash(el){
         default: return T('','#94a3b8','–');
       }
     }
+    // HTML badge for a metric (load, overdue, etc.) from its level.
     function statusBadge(kind,val){
       const s=statusLevel(kind,val);
       return `<div style="display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:10px;font-weight:800;color:${s.c};background:${s.c}18;border:1px solid ${s.c}33;padding:2px 8px;border-radius:20px">
@@ -1063,8 +1075,11 @@ function rDash(el){
       <div style="max-height:360px;overflow-y:auto;padding-right:2px">
       ${(()=>{
         const events=[];
+        // Avatar colour of a member, found by name (copy used by the overrides).
         const memberColor=(name)=>{const m=DB.team.find(x=>x.name===name||(x.name||'').toLowerCase()===(name||'').toLowerCase());return m?m.color:'#64748b';};
+        // Avatar initials of a member, found by name (copy used by the overrides).
         const memberAv=(name)=>{const m=DB.team.find(x=>x.name===name||(x.name||'').toLowerCase()===(name||'').toLowerCase());return m?m.av:(name||'?')[0].toUpperCase();};
+        // HTML avatar circle for a member name at a given size (copy used by the overrides).
         const avatar=(name,size=20)=>`<span style="width:${size}px;height:${size}px;border-radius:50%;background:${memberColor(name)};display:inline-flex;align-items:center;justify-content:center;font-size:${Math.round(size*.38)}px;color:#fff;font-weight:800;flex-shrink:0">${memberAv(name)}</span>`;
 
         // ── From syslog (task actions, logins, reminders) ──
@@ -1239,6 +1254,7 @@ function rDash(el){
   loadDashLoginWidget();
 }
 
+// Loads the recent logins from the activity log into the dashboard login widget.
 async function loadDashLoginWidget(){
   const box=document.getElementById('dash-login-widget');
   if(!box) return;

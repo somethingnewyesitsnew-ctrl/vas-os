@@ -23,6 +23,7 @@ function updateBadges(){
   // Unread notifications
   const unread=notifs.filter(n=>{const rel=(n.to===CU.name)||(n.adminsOnly&&canReceiveAdminAlerts());return rel&&!n.readBy?.includes(CU.name);}).length;
 
+  // Sets the number shown on a sidebar badge.
   function setBadge(id,count){const el=document.getElementById(id);if(el){el.textContent=count;el.style.display=count>0?'':'none';}}
 
   setBadge('nb1',mine.length);
@@ -80,7 +81,9 @@ function updateBadges(){
   }
 }
 
+// Opens or closes the notification drawer.
 function toggleND(){document.getElementById('nd').classList.toggle('open');}
+// Closes the notification drawer.
 function closeND(){document.getElementById('nd').classList.remove('open');}
 
 // ══════════════════════════════════════════════════════

@@ -36,6 +36,7 @@ function rComments(el){
   const list=tab==='mine'?mineComments:systemComments;
   const unreadMine=mineComments.filter(c=>c.by!==CU?.id&&!(c.readBy||[]).includes(CU?.id)).length;
 
+  // Builds the HTML list of comments.
   function renderList(comments){
     if(!comments.length){
       return`<div class="empty"><div class="ei">💬</div><div class="et">No comments yet</div><div class="es">${tab==='mine'?'Comments on your tasks or replies to your comments appear here.':'All task comments across the system appear here.'}</div></div>`;
@@ -91,10 +92,12 @@ function rComments(el){
   el.innerHTML=h;
 }
 
+// Reminders page: tabs for sent to me, sent by me and (with permission) all reminders.
 function rReminders(el){
   const canAll=canDoStrict('reminders');
   const TABS=canAll?['Sent to Me','Sent by Me','All Reminders']:['Sent to Me','Sent by Me'];
   let tab=0;
+  // Draws the reminders for the chosen tab.
   function render(t){
     tab=t;
     const toMe=DB.reminders.filter(r=>r.toId===CU.id||r.toName===CU.name);
@@ -162,6 +165,7 @@ function rReminders(el){
     }
     el.innerHTML=h;
     el.querySelectorAll('.tab').forEach((tb,i)=>tb.onclick=()=>render(i));
+    // Redraws the current tab.
     window.rr=()=>render(tab);
   }
   render(0);

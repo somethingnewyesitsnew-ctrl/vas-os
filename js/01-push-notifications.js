@@ -28,6 +28,7 @@ const PUSH_EDGE_FN_URL = 'https://duglbebwhtuijnduwmvz.supabase.co/functions/v1/
 
 const PUSH_DISMISSED_KEY = 'vas_push_prompt_dismissed';
 
+// Converts the base64url VAPID public key into the byte array that pushManager.subscribe() requires.
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -37,12 +38,14 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
+// True if this browser supports service workers, push and notifications.
 function pushSupported() {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
 let _swReg = null;
 
+// Registers sw.js (service worker), listens for its messages, and returns the registration or null.
 async function registerPushSW() {
   if (!pushSupported()) return null;
   try {
@@ -59,6 +62,7 @@ async function registerPushSW() {
   }
 }
 
+// Returns this browser's current push subscription, or null if none.
 async function getExistingPushSubscription() {
   if (!pushSupported()) return null;
   const reg = _swReg || (await navigator.serviceWorker.getRegistration('sw.js'));
@@ -81,6 +85,7 @@ function pushSubUsesCurrentKey(sub) {
     return a.length === b.length && a.every((v, i) => v === b[i]);
   } catch (e) { return true; }
 }
+// Returns a push subscription for this device; drops one made with an old VAPID key and subscribes again with the current key.
 async function getOrCreatePushSubscription(reg) {
   let sub = await reg.pushManager.getSubscription();
   if (sub && !pushSubUsesCurrentKey(sub)) {
@@ -130,6 +135,7 @@ async function subscribeToPush() {
   }
 }
 
+// Stores this device's push subscription for the logged-in member in the push_subscriptions table.
 async function savePushSubscription(subJson) {
   if (!CU || !subJson?.endpoint) return null;
   const row = {
@@ -303,12 +309,14 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
+// True if this device is subscribed to push using the current VAPID key.
 async function isPushSubscribedHere() {
   if (!pushSupported()) return false;
   const sub = await getExistingPushSubscription();
   return !!sub && pushSubUsesCurrentKey(sub);
 }
 
+// Refreshes the push on/off panel after a state change.
 function updatePushToggleUI() {
   const el = document.getElementById('push-status-box');
   if (el) {
@@ -355,12 +363,14 @@ async function renderPushStatusPill() {
 // sending window. There is deliberately no "off": the digests are automatic.
 // Stored by SUPABASE_MIGRATION_automation_and_member_times.sql (member_prefs).
 let _MP = { loaded: false, hour: null };
+// Loads the logged-in member's chosen brief hour from member_prefs.
 async function loadMyPrefs() {
   if (!CU || !CU.id) return;
   const rows = await sbQ('member_prefs', 'select=member_id,brief_hour&member_id=eq.' + encodeURIComponent(CU.id));
   _MP.loaded = true;
   _MP.hour = (Array.isArray(rows) && rows[0] && Number.isInteger(rows[0].brief_hour)) ? rows[0].brief_hour : null;
 }
+// Builds the 🕒 time selector (inside the allowed sending hours) shown beside the notification pill.
 function briefTimeCtlHTML() {
   const s = Number.isInteger(AUTO_REM_CFG.start_hour) ? AUTO_REM_CFG.start_hour : 8;
   const e = Number.isInteger(AUTO_REM_CFG.end_hour) ? AUTO_REM_CFG.end_hour : 20;
@@ -371,6 +381,7 @@ function briefTimeCtlHTML() {
   if (!opts) return '';
   return `<span title="The time your daily brief (and your weekly report) arrives. You can change the time, not switch it off." style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;font-size:11px;font-weight:700;color:var(--tx2)">🕒 <select onchange="saveMyBriefHour(this.value)" style="padding:2px 4px;background:var(--s2);border:1px solid var(--bd);border-radius:8px;color:var(--tx);font-size:11px">${opts}</select></span>`;
 }
+// Saves the member's chosen brief hour through the set_member_brief_hour function and confirms with a toast.
 async function saveMyBriefHour(v) {
   if (!CU || !CU.id) return;
   const h = parseInt(v, 10);
@@ -399,6 +410,7 @@ function pushBadgeHTML(member) {
   return `<span title="Notification status unknown — not yet set up" style="background:var(--s2);color:var(--tx3);border:1px solid var(--bd);font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px">🔕 Not set up</span>`;
 }
 
+// HTML of the notification panel for each state: unsupported, blocked, on, off.
 function pushToggleHTML(isOn) {
   if (!pushSupported()) {
     return `<div style="font-size:11px;color:var(--tx3)">Not supported on this browser/device.</div>`;
@@ -488,6 +500,7 @@ const PUSH_ACTIONS = {
   review_requested: 'needs your review',
 };
 
+// Builds the push title for an event type, adding the actor's action when known.
 function pushTitleFor(eventType, actorName) {
   const base = PUSH_TITLES[eventType] || `🔔 ${SYS()}`;
   const action = PUSH_ACTIONS[eventType];
@@ -496,6 +509,7 @@ function pushTitleFor(eventType, actorName) {
   return `${icon} ${actorName} ${action}`;
 }
 
+// Builds the push body text for an event type (task title, priority, due date, etc.).
 function pushBodyFor(eventType, data, sys) {
   const title = data.title || data.desc || '';
   switch (eventType) {
@@ -512,6 +526,7 @@ function pushBodyFor(eventType, data, sys) {
   }
 }
 
+// Sends a push for an event to one member through the send-push function. Never pushes to yourself; failures only go to the console (the function logs them in push_log).
 async function sendPushToMember(memberId, eventType, data = {}) {
   const member = DB.team.find((m) => m.id === memberId || (m.name || '').toLowerCase() === (memberId || '').toLowerCase());
   if (!member) return;

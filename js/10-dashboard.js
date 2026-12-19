@@ -434,8 +434,11 @@ function rDash(el){
       <div class="ct"><span class="ct-t">🕐 Recent Activity</span></div>
       ${(()=>{
         const events=[];
+        // Avatar colour of a member, found by name.
         const memberColor=(name)=>{const m=DB.team.find(x=>x.name===name||(x.name||'').toLowerCase()===(name||'').toLowerCase());return m?m.color:'#64748b';};
+        // Avatar initials of a member, found by name.
         const memberAv=(name)=>{const m=DB.team.find(x=>x.name===name||(x.name||'').toLowerCase()===(name||'').toLowerCase());return m?m.av:(name||'?')[0].toUpperCase();};
+        // HTML avatar circle for a member name at a given size.
         const avatar=(name,size=20)=>`<span style="width:${size}px;height:${size}px;border-radius:50%;background:${memberColor(name)};display:inline-flex;align-items:center;justify-content:center;font-size:${Math.round(size*.38)}px;color:#fff;font-weight:800;flex-shrink:0">${memberAv(name)}</span>`;
 
         // ── From syslog (task actions, logins, reminders) ──
@@ -673,6 +676,7 @@ function rDash(el){
 // tasks that are late, so "3 of 40" and "3 of 4" don't look the same.
 function overdueCardHTML(overdue, activeCount, overdueRate, prior){
   const n=overdue.length;
+  // Days past due for an overdue task (minimum 1).
   const daysLate=(t)=>Math.max(1,Math.ceil((Date.now()-new Date(t.due).setHours(23,59,59,999))/86400000));
   const worst=n?Math.max(...overdue.map(daysLate)):0;
   const grad=n===0||overdueRate<=5?'#14532d,#16a34a':overdueRate<=20?'#92400e,#d97706':'#991b1b,#dc2626';
@@ -693,6 +697,7 @@ function overdueCardHTML(overdue, activeCount, overdueRate, prior){
     </div>`;
 }
 
+// Classifies a task's due state (no date, overdue, due today, soon, ...) with a label and CSS class. Done and cancelled tasks are not overdue.
 function getDueStatus(tk){
   if(!tk.due) return {key:'none',label:'No date',cls:'ds-none'};
   done=['Done','Cancelled'].includes(tk.status);

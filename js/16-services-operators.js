@@ -9,6 +9,7 @@ function rServices(el){
   const allCos=[...new Set(DB.services.map(s=>s.owned_by).filter(Boolean))];
   const allTypes=[...new Set(DB.services.map(s=>s.service_type||s.cat).filter(Boolean))];
 
+  // Draws the services list using the operator, company, type and status filters.
   function render(){
     const fOp=document.getElementById('sf-fop')?.value||'';
     const fCo=document.getElementById('sf-fco')?.value||'';
@@ -93,6 +94,7 @@ function rServices(el){
 }
 
 
+// Opens a service in the side panel with its tasks.
 window.openSvcDetail=(id)=>{
   const s=DB.services.find(x=>x.id===id);if(!s)return;
   const tc={Digital:'#2563eb',IVR:'#7c3aed',USSD:'#ea580c',SMS:'#15803d'};
@@ -125,6 +127,7 @@ window.openSvcDetail=(id)=>{
 };
 
 
+// Draws the operators page as cards.
 function rOperators(el){
   const sc={Active:'var(--g)',Negotiating:'var(--y)',Inactive:'var(--r)'};
   el.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:11px">`+
@@ -165,6 +168,7 @@ function rCompanies(el){
   }).join('')+`</div>`;
 }
 
+// Opens an operator or company in the side panel.
 window.openEntityDetail=(id,type)=>{
   const items=type==='op'?DB.operators:DB.companies;
   const c=items.find(x=>x.id===id);if(!c)return;

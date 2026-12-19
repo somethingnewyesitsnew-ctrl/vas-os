@@ -5,6 +5,7 @@ function rProjects(el){
   const allCompanies=[...new Set(DB.projects.map(p=>p.ownedBy||p.company_owner).filter(Boolean))];
   const allFields=[...new Set(DB.projects.map(p=>p.field_of_work).filter(Boolean))];
 
+  // Draws the projects list using the company, status and search filters.
   function render(){
     const fCo=document.getElementById('prf-co')?.value||'';
     const fSt=document.getElementById('prf-st')?.value||'';
@@ -95,6 +96,7 @@ function rProjects(el){
 }
 
 
+// Opens a project in the side panel with its tasks and progress.
 window.openProjectDetail=(id)=>{
   const pr=DB.projects.find(x=>x.id===id);if(!pr)return;
   const tasks=DB.tasks.filter(t=>t.projectId===pr.id);
@@ -203,6 +205,7 @@ function renderAboutBenefitsBlock(entity){
   return h;
 }
 
+// HTML block listing a project's or service's future plans.
 function renderFuturePlansBlock(entityType,entity){
   const plans=entity.future_plans||[];
   return `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
@@ -219,17 +222,21 @@ function renderFuturePlansBlock(entityType,entity){
     </div>`;
 }
 
+// Finds the project or service a future plan belongs to.
 function _fpFindEntity(entityType,entityId){
   const list=entityType==='projects'?DB.projects:DB.services;
   return list.find(x=>x.id===entityId);
 }
+// Saves a project or service after its future plans changed.
 function _fpSave(entityType,entity){
   return entityType==='projects'?nProjectUpd(entity):nServiceUpd(entity);
 }
+// Re-opens the project or service detail panel after a change.
 function _fpReopen(entityType,entityId){
   entityType==='projects'?openProjectDetail(entityId):openSvcDetail(entityId);
 }
 
+// Asks for a description and adds a future plan.
 window.addFuturePlan=async(entityType,entityId)=>{
   const text=prompt('Describe the future plan / next step:');
   if(!text||!text.trim())return;
@@ -241,6 +248,7 @@ window.addFuturePlan=async(entityType,entityId)=>{
   _fpReopen(entityType,entityId);
 };
 
+// Deletes a future plan.
 window.deleteFuturePlan=async(entityType,entityId,planId)=>{
   const ent=_fpFindEntity(entityType,entityId);if(!ent)return;
   ent.future_plans=(ent.future_plans||[]).filter(p=>p.id!==planId);
@@ -248,6 +256,7 @@ window.deleteFuturePlan=async(entityType,entityId,planId)=>{
   _fpReopen(entityType,entityId);
 };
 
+// Turns a future plan into a task and links it to the plan.
 window.convertFuturePlanToTask=async(entityType,entityId,planId)=>{
   const ent=_fpFindEntity(entityType,entityId);if(!ent)return;
   const plan=(ent.future_plans||[]).find(p=>p.id===planId);

@@ -6,10 +6,12 @@ function getPersistedLog(){
     return raw.filter(e=>new Date(e.at).getTime()>cutoff);
   }catch(e){return[];}
 }
+// Saves the latest 2000 system log entries to localStorage.
 function persistLog(log){
   try{localStorage.setItem(LOG_KEY,JSON.stringify(log.slice(0,2000)));}catch(e){}
 }
 
+// Records an entry in the system log: action, event text, severity, target and details, with the acting user and time.
 function logAction(action,event,severity='Info',target='',details='',meta={}){
   const e={
     id:gid(),action,event,
@@ -67,6 +69,7 @@ const PTITLES={dash:'Dashboard',mytasks:'My Tasks',todos:'My Todos',toreview:'To
 const PACTIONS={dash:'newTask',mytasks:'',todos:'newTodo',toreview:'',alltasks:'newTask',projects:'newProject',meetings:'newMeeting',svctest:'newTest',team:'newMember',eval:'',backlog:'newIdea',services:'newService',operators:'newOperator',companies:'newCompany',docs:'newDoc',archive:'',settings:''};
 const BTNLBLS={newTask:'+ New Task',newMember:'+ Add Member',newIdea:'+ New Idea',newService:'+ Add Service',newOperator:'+ Add Operator',newCompany:'+ Add Company',newDoc:'+ New Doc',newTodo:'+ Add Todo',newProject:'+ New Project',newMeeting:'+ New Meeting'};
 
+// Switches to a page: updates the title and alert strip, then renders it.
 function nav(p,el,f=null){
   page=p; _editId=null; window._navF=f;
   const ptEl=document.getElementById('page-title-display');
@@ -83,6 +86,7 @@ function nav(p,el,f=null){
   if(renders[p])renders[p](c);
 }
 
+// Top-bar quick action: runs the 'new' action that fits the current page (task, member, idea...).
 function tbAct(){
   const fns={
     newTask:()=>openTaskModal(null),
@@ -97,18 +101,24 @@ function tbAct(){
   const a=PACTIONS[page]; if(fns[a])fns[a]();
 }
 
+// Navigates to a page by its name.
 function navTo(p,f=null){const el=document.querySelector(`[data-p="${p}"]`);nav(p,el,f);}
 
 // ══════════════════════════════════════════════════════
 // HELPERS
 // ══════════════════════════════════════════════════════
 const mn=(id)=>DB.team.find(m=>m.id===id)?.name||id||'—';
+// Service name for an id, or a dash.
 const sn=(id)=>DB.services.find(s=>s.id===id)?.name||'—';
+// Operator or company name for an id, or a dash.
 const opn=(id)=>[...DB.operators,...DB.companies].find(o=>o.id===id)?.name||'—';
 
+// HTML pill for a task status.
 function spill(s){const m={New:'sn','In Progress':'sp','Pending Help':'sh','Pending Review':'sr',Done:'sd',Rejected:'sj','On Hold':'sh',Cancelled:'sc','To Do':'sn'};return`<span class="pill ${m[s]||'sn'}">${s}</span>`;}
+// HTML pill for a task priority.
 function ppill(p){const m={Critical:'pc',High:'ph',Medium:'pm',Low:'pl'};return`<span class="${m[p]||'pl'}">${p||'—'}</span>`;}
 
+// Draws an SVG donut chart from a list of {value, colour} slices.
 function donut(data,size=88){
   const total=data.reduce((s,d)=>s+d.v,0);if(!total)return'<div style="font-size:11px;color:var(--tx3)">No data yet</div>';
   const r=size/2-7,cx=size/2,cy=size/2,c=2*Math.PI*r;
@@ -121,8 +131,10 @@ function donut(data,size=88){
 
 // Delete modal
 function confirmDel(msg,cb){document.getElementById('del-msg').textContent=msg;_delCb=cb;OM('m-del');}
+// Confirms a pending delete: closes the dialog and runs the stored callback.
 function doDelete(){CM('m-del');if(_delCb)_delCb();_delCb=null;}
 const TABLE_MAP={tasks:'tasks',team:'team',services:'services',operators:'companies',companies:'companies',backlog:'backlog',docs:'docs',archive:'archive',todos:'todos',projects:'projects'};
+// Asks for confirmation, then deletes an item from a collection and from the database.
 function delItem(col,id){
   const item=DB[col]?.find(x=>x.id===id);
   const name=item?.title||item?.name||'this item';

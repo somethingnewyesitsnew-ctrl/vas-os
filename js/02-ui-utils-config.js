@@ -1,9 +1,13 @@
 // §02 ── UTILITIES ──────────────────────────────────────────────────────
 function toast(msg,type='inf',dur=3500){const s=document.getElementById('ts-stk');const t=document.createElement('div');t.className=`ts ${type}`;t.textContent=msg;s.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(14px)';t.style.transition='all .3s';setTimeout(()=>t.remove(),300)},dur)}
+// Opens a modal by adding the 'open' class.
 function OM(id){document.getElementById(id).classList.add('open')}
+// Closes a modal by removing the 'open' class.
 function CM(id){document.getElementById(id).classList.remove('open')}
+// Closes the side panel.
 function closeSP(){document.getElementById('sp-pnl').classList.remove('open')}
 
+// Builds a readable summary of the selected task with its link and copies it to the clipboard.
 function shareTaskCopy(){
   const s=window._share;
   if(!s?.link){toast('No task selected','bad');return;}
@@ -31,12 +35,14 @@ function shareTaskCopy(){
     const el=document.createElement('textarea');el.value=lines;document.body.appendChild(el);el.select();document.execCommand('copy');el.remove();toast('Task details + link copied ✓','ok');
   }
 }
+// Fills the side panel with a title, pills and body, then opens it.
 function openSP(title,pills,body){
   document.getElementById('sp-ttl').textContent=title;
   document.getElementById('sp-pills').innerHTML=pills||'';
   document.getElementById('sp-bd').innerHTML=body;
   document.getElementById('sp-pnl').classList.add('open');
 }
+// Shows or hides the saving indicator in the top bar.
 function showSaving(v){document.getElementById('tb-sav').classList.toggle('on',v)}
 
 // ══════════════════════════════════════════════════════

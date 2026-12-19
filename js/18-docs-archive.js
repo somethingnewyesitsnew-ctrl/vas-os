@@ -22,6 +22,7 @@ function rDocs(el){
     <div id="dg2" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px"></div>`;
   window._docsAll=scopedDocs; fDocs();
 }
+// Filters the documents list by search, type, member and service.
 window.fDocs=()=>{
   const sq=(document.getElementById('ds2')?.value||'').toLowerCase();
   const dt=document.getElementById('dt2')?.value||'';
@@ -67,6 +68,7 @@ window.fDocs=()=>{
   }).join('')+(f.length===0?'<div class="empty"><div class="ei">📚</div><div class="et">No documents match</div></div>':'');
 };
 
+// Opens a document in the side panel with its author and source task.
 window.openDoc2=(id)=>{
   const d=DB.docs.find(doc=>doc.id===id);if(!d)return;
   const auth=DB.team.find(m=>m.id===d.author);const src=d.fromTask?DB.tasks.find(t=>t.id===d.fromTask):null;
@@ -92,6 +94,7 @@ window.openDoc2=(id)=>{
 // ══════════════════════════════════════════════════════
 function rArchive(el){
   const full=canDoStrict('archive');
+  // Draws the archive: everything for those with full access, otherwise only the user's own items.
   function render(){
     let f=full?[...DB.archive]:DB.archive.filter(a=>a.by===CU?.id);
     let h='';
@@ -154,6 +157,7 @@ function rArchive(el){
   render();
 }
 
+// Opens an archive item in the side panel.
 window.openArcItem=(id)=>{
   const a=DB.archive.find(ar=>ar.id===id);if(!a)return;
   const cb=DB.team.find(m=>m.id===a.by);const cr=DB.team.find(m=>m.id===a.reviewer);
@@ -304,6 +308,7 @@ function extractMentions(text){
   return[...found];
 }
 
+// Posts a comment on a task and notifies the people involved.
 window.postTaskComment=async(taskId)=>{
   const ta=document.getElementById('task-comment-ta');
   const text=ta?.value?.trim();
@@ -349,6 +354,7 @@ window.postTaskComment=async(taskId)=>{
   setTimeout(()=>openTask(taskId),60);
 };
 
+// Switches the dashboard between the Today and Upcoming tabs.
 window.switchDashDayTab=(tab)=>{
   const todayPane=document.getElementById('dash-today-pane');
   const upPane=document.getElementById('dash-upcoming-pane');
@@ -362,6 +368,7 @@ window.switchDashDayTab=(tab)=>{
   if(upTab){upTab.style.background=isToday?'transparent':'var(--s)';upTab.style.color=isToday?'var(--tx2)':'var(--tx)';upTab.style.boxShadow=isToday?'':'var(--sh)';}
 };
 
+// Shows or hides the form for adding an action after a meeting.
 window.addPostMeetingAction=(id)=>{
   const form=document.getElementById('post-action-form');
   if(!form)return;
@@ -369,6 +376,7 @@ window.addPostMeetingAction=(id)=>{
   if(form.style.display==='block')setTimeout(()=>document.getElementById('pa-title')?.focus(),50);
 };
 
+// Saves a post-meeting action as a task for the chosen assignee.
 window.savePostMeetingAction=async(meetingId)=>{
   const m=DB.meetings.find(x=>x.id===meetingId);if(!m)return;
   const title=document.getElementById('pa-title')?.value?.trim();
@@ -425,6 +433,7 @@ window.savePostMeetingAction=async(meetingId)=>{
 };
 
 
+// Switches the meeting notes between view and edit.
 window.toggleMeetingNotesEdit=(id)=>{
   const editor=document.getElementById('meet-notes-editor');
   const view=document.getElementById('meet-notes-view');
@@ -438,6 +447,7 @@ window.toggleMeetingNotesEdit=(id)=>{
   if(!isOpen)setTimeout(()=>document.getElementById('meet-notes-ta')?.focus(),50);
 };
 
+// Saves the meeting notes.
 window.saveMeetingNotes=async(id)=>{
   const m=DB.meetings.find(x=>x.id===id);if(!m)return;
   const notes=document.getElementById('meet-notes-ta')?.value||'';
@@ -449,6 +459,7 @@ window.saveMeetingNotes=async(id)=>{
 
 
 
+// Adds an action-item row to the end-of-meeting form.
 window.addMeetingActionItem=(meetingId)=>{
   const idx=window._aiCounter++;
   const m=DB.meetings.find(x=>x.id===meetingId);
@@ -495,11 +506,13 @@ window.addMeetingActionItem=(meetingId)=>{
   document.getElementById(`ai-title-${idx}`)?.focus();
 };
 
+// Updates one field of an action item being edited.
 window.updateAI=(idx,field,val)=>{
   const item=window._meetingActionItems.find(x=>x.idx===idx);
   if(item)item[field]=val;
 };
 
+// Removes an action-item row from the end-of-meeting form.
 window.removeAI=(idx)=>{
   window._meetingActionItems=window._meetingActionItems.filter(x=>x.idx!==idx);
   const row=document.getElementById(`ai-row-${idx}`);if(row)row.remove();
@@ -511,6 +524,7 @@ window.removeAI=(idx)=>{
 window._endMeetingAttendance={};
 window._endMeetingId=null;
 
+// Records one person's attendance (present or absent) in the end-meeting form.
 window.setEndAttendance=(name,status)=>{
   window._endMeetingAttendance[name]=status;
   const safeName=name.replace(/\s/g,'_');
@@ -520,6 +534,7 @@ window.setEndAttendance=(name,status)=>{
   if(aBtn){aBtn.style.borderColor=status==='absent'?'#dc2626':'var(--bd)';aBtn.style.background=status==='absent'?'#fef2f2':'var(--s)';aBtn.style.color=status==='absent'?'#dc2626':'var(--tx3)';}
 };
 
+// Completes a meeting: saves the outcomes, attendance and action items.
 window.confirmEndMeeting=async(id)=>{
   const m=DB.meetings.find(x=>x.id===id);if(!m)return;
   const outcomes=document.getElementById('meeting-outcomes')?.value||'';
@@ -585,6 +600,7 @@ window.confirmEndMeeting=async(id)=>{
 };
 
 
+// Opens the new-task form pre-filled from a to-do.
 window.convertTodoToTask=async(todoId)=>{
   const td=DB.todos.find(x=>x.id===todoId);if(!td)return;
   openTaskModal(null);
@@ -610,6 +626,7 @@ window.convertTodoToTask=async(todoId)=>{
 };
 
 
+// Opens the new-task form pre-filled from a backlog idea.
 window.convertBacklogToTask=async(backlogId)=>{
   const b=DB.backlog.find(x=>x.id===backlogId);if(!b)return;
   openTaskModal(null);

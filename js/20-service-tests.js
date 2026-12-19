@@ -195,6 +195,7 @@ function rSvcTest(el){
   }
 }
 
+// Switches the tab on the service tests page.
 window.switchTestTab=(idx,el)=>{
   [0,1,2,3,4].forEach(i=>{const t=document.getElementById('stab-'+i);if(t)t.style.display=i===idx?'':'none';});
   document.querySelectorAll('.tabs .tab').forEach(t=>t.classList.remove('on'));
@@ -208,8 +209,10 @@ function getCheckTemplates(){
     'IVR/USSD Response','Billing & Charge Accuracy','Unsubscription Flow'
   ];}catch(e){return['Subscription / Service Access','Content Load & Display','IVR/USSD Response','Billing & Charge Accuracy','Unsubscription Flow'];}
 }
+// Saves the list of check templates to localStorage.
 function saveCheckTemplates(list){localStorage.setItem('vas_check_templates',JSON.stringify(list));}
 
+// Adds a check item to the templates.
 window.addCheckTemplate=()=>{
   const input=document.getElementById('new-check-tpl');
   const val=input?.value.trim();if(!val)return;
@@ -217,11 +220,13 @@ window.addCheckTemplate=()=>{
   input.value='';nav('svctest',document.querySelector('[data-p="svctest"]'));
   toast('Check item added ✓','ok');
 };
+// Removes a check item from the templates after confirmation.
 window.deleteCheckTemplate=(idx)=>{
   if(!confirm('Remove this check item?'))return;
   const list=getCheckTemplates();list.splice(idx,1);saveCheckTemplates(list);
   nav('svctest',document.querySelector('[data-p="svctest"]'));toast('Removed','ok');
 };
+// Edits the text of a check template item.
 window.editCheckTemplate=(idx)=>{
   const list=getCheckTemplates();
   const val=prompt('Edit check item:',list[idx]);
@@ -382,16 +387,19 @@ function _chkMark(btn){
   c.result=res;c.tested_at=new Date().toISOString();
   sbSaveCheck(c).then(()=>openServiceChecklist(window._chkSession,window._chkService));
 }
+// Resets a test check to pending and clears its result, time and note.
 function _chkReset(btn){
   const c=DB.testChecks.find(x=>x.id===btn.dataset.cid);if(!c)return;
   c.result='pending';c.tested_at=null;c.tester_note='';
   sbSaveCheck(c).then(()=>openServiceChecklist(window._chkSession,window._chkService));
 }
+// Saves the priority chosen for a test check.
 function _chkPriority(sel){
   const c=DB.testChecks.find(x=>x.id===sel.dataset.cid);if(!c)return;
   c.priority=sel.value;
   sbSaveCheck(c);
 }
+// Saves the tester's note on a test check.
 function _chkNote(ta){
   const c=DB.testChecks.find(x=>x.id===ta.dataset.cid);if(!c)return;
   c.tester_note=ta.value;
@@ -399,6 +407,7 @@ function _chkNote(ta){
 }
 
 
+// Records a result for a test check with the time tested, then saves it.
 window.markCheck=async(checkId,result,sessionId,serviceName)=>{
   window._chkSession=sessionId;window._chkService=serviceName;
   const c=DB.testChecks.find(x=>x.id===checkId);if(!c)return;
@@ -406,6 +415,7 @@ window.markCheck=async(checkId,result,sessionId,serviceName)=>{
   await sbSaveCheck(c);
   openServiceChecklist(sessionId,serviceName);
 };
+// Resets a test check back to pending.
 window.resetCheck=async(checkId,sessionId,serviceName)=>{
   window._chkSession=sessionId;window._chkService=serviceName;
   const c=DB.testChecks.find(x=>x.id===checkId);if(!c)return;
@@ -413,12 +423,17 @@ window.resetCheck=async(checkId,sessionId,serviceName)=>{
   await sbSaveCheck(c);
   openServiceChecklist(sessionId,serviceName);
 };
+// Sets the priority of a test check.
 window.setCheckPriority=async(checkId,p)=>{const c=DB.testChecks.find(x=>x.id===checkId);if(!c)return;c.priority=p;await sbSaveCheck(c);};
+// Saves the tester's note on a test check.
 window.saveCheckNote=async(checkId,note)=>{const c=DB.testChecks.find(x=>x.id===checkId);if(!c)return;c.tester_note=note;await sbSaveCheck(c);};
 
+// Pauses a test session.
 window.pauseSession=async(sid)=>{const s=DB.testSessions.find(x=>x.id===sid);if(!s)return;s.status='Paused';await sbUpdateSession({...s,status:'Paused'});toast('Paused — tap Continue to resume','inf');openServiceList(sid);};
+// Cancels a test session after confirmation.
 window.stopSession=async(sid)=>{if(!confirm('Cancel this session?'))return;const s=DB.testSessions.find(x=>x.id===sid);if(!s)return;s.status='Cancelled';await sbUpdateSession({...s,status:'Cancelled'});toast('Cancelled','inf');navTo('svctest');};
 
+// Deletes a test session and all of its checks after confirmation.
 window.deleteTestSession=async(sid)=>{
   if(!confirm('Delete this test session and all its checks? This cannot be undone.'))return;
   // Delete all checks for this session
@@ -466,6 +481,7 @@ window.completeSession=window.completeSessionFlow=async(sid)=>{
   openServiceList(sid);
 };
 
+// Starts a test session for an operator or company and a tester, creating its checks.
 window.startTestSession=async(operatorId,memberId)=>{
   const op=[...DB.operators,...DB.companies].find(o=>o.id===operatorId);
   const m=DB.team.find(t=>t.id===memberId)||CU;
@@ -494,6 +510,7 @@ window.startTestSession=async(operatorId,memberId)=>{
   openServiceList(session.id);
 };
 
+// Converts the failed checks of one service in a session into tasks.
 window.convertServiceFails=async(sessionId,serviceName)=>{
   const fails=DB.testChecks.filter(c=>c.session_id===sessionId&&c.service_name===serviceName&&c.result==='fail'&&!c.converted_to_task);
   if(!fails.length){toast('No unconverted failures for this service','inf');return;}
@@ -552,6 +569,7 @@ window.convertAllFailed=async()=>{
   toast(`${count} task${count!==1?'s':''} created ✓`,'ok');
   nav('svctest',document.querySelector('[data-p="svctest"]'));
 };
+// Builds the HTML of the test reports from all checks that have a result.
 function buildTestReports(){
   if(!DB.testChecks) return '<div class="empty"><div class="ei">📊</div><div class="et">No test data yet</div></div>';
   const checks=(DB.testChecks||[]).filter(c=>c&&c.result!=='pending');
@@ -570,6 +588,7 @@ function buildTestReports(){
   return h;
 }
 
+// Builds the schedule editor: which operator is tested by whom, and the reviewer.
 function buildScheduleEditor(){
   const allOps=[...DB.operators,...DB.companies.filter(c=>c.type!=='Partner')];
   const defaultReviewer=DB.team.find(t=>t.name==='Aymen');
@@ -612,6 +631,7 @@ function buildScheduleEditor(){
   </div>`;
 }
 
+// Adds a new test schedule for the chosen operator and member.
 window.addScheduleNew=async()=>{
   const operatorId=document.getElementById('new-sched-op')?.value;const memberId=document.getElementById('new-sched-mbr')?.value;const dayOfWeek=parseInt(document.getElementById('new-sched-day')?.value||'1');const reviewerId=document.getElementById('new-sched-rev')?.value||null;
   if(!operatorId||!memberId){toast('Select operator and member','bad');return;}
@@ -621,16 +641,19 @@ window.addScheduleNew=async()=>{
   const r=await sbSaveSchedule(s);if(r?.id){s.id=r.id;DB.testSchedules.push(s);toast('Added ✓','ok');nav('svctest',document.querySelector('[data-p="svctest"]'));}
 };
 window.addSchedule=window.addScheduleNew;
+// Changes the reviewer of a test schedule.
 window.updateScheduleReviewer=async(id,reviewerId)=>{
   const s=DB.testSchedules.find(x=>x.id===id);if(!s)return;
   s.reviewer_id=reviewerId||null;
   await sbUpdateScheduleReviewer(id,s.reviewer_id);
   toast('Reviewer updated ✓','ok');
 };
+// Deletes a test schedule.
 window.deleteSchedule=async(id)=>{await sbDelSchedule(id);DB.testSchedules=DB.testSchedules.filter(s=>s.id!==id);nav('svctest',document.querySelector('[data-p="svctest"]'));};
 
 
 
+// Builds the backup card: current data counts and the saved local snapshots.
 function buildBackupCard(){
   const backups=getBackups();
   const payload=buildBackupPayload();

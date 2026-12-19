@@ -3,6 +3,7 @@ function rTodos(el){
   const myTodos=isAdmin()?DB.todos:DB.todos.filter(td=>(td.owner||td.assignedTo||'')===(CU?.name||''));
   const TABS=['All','To Do','In Progress','Done'];
   let tab='All';
+  // Draws the My To-dos page for the chosen tab.
   function render(t){
     tab=t;
     let f=t==='All'?myTodos:myTodos.filter(td=>td.status===t);
@@ -41,6 +42,7 @@ function rTodos(el){
   render(tab);
 }
 
+// Opens a to-do in the side panel.
 window.openTodo=(id)=>{
   const td=DB.todos.find(x=>x.id===id);if(!td)return;
   document.getElementById('sp-ttl').textContent=td.title;
@@ -61,6 +63,7 @@ window.openTodo=(id)=>{
   document.getElementById('sp-pnl').classList.add('open');
 };
 
+// Toggles a to-do between Done and To Do, saves it and confirms.
 window.toggleTodo=async(id)=>{
   const td=DB.todos.find(x=>x.id===id);if(!td)return;
   td.status=td.status==='Done'?'To Do':'Done';
@@ -74,6 +77,7 @@ window.toggleTodo=async(id)=>{
 // ══════════════════════════════════════════════════════
 function rToReview(el){
   let tab=0;
+  // Draws the review and reminders page for the chosen tab (tab 0 is tasks waiting for my review).
   function render(t){
     tab=t;
     const myId=CU?.id||'';
@@ -157,6 +161,7 @@ function rToReview(el){
     }
     el.innerHTML=h;
     el.querySelectorAll('.tab').forEach((tb,i)=>tb.onclick=()=>render(i));
+    // Redraws the current tab.
     window.rr=()=>render(tab);
   }
   render(0);

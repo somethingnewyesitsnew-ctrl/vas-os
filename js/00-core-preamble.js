@@ -59,12 +59,14 @@ const esc=escapeHtml;
 
 // ══ EXTERNAL NOTIFICATIONS (EmailJS + Telegram Bot) ══════════════════
 const NOTIF_CFG_KEY='vas_notif_config';
+// Reads the saved notification settings from localStorage (empty object if missing or corrupt).
 function getNotifCfg(){
   try{return JSON.parse(localStorage.getItem(NOTIF_CFG_KEY)||'{}');}catch(e){return{};}
 }
 
 // ── Deep link builder ─────────────────────────────────────────────────
 function appLink(hash){ return window.location.href.split('#')[0]+(hash?'#'+hash:''); }
+// Display name of the system: custom name saved in localStorage, else 'Digital Plus OS'.
 const SYS=()=>localStorage.getItem('vas_sys_name')||'Digital Plus OS';
 
 // ── Universal notifier — one function for every event type ────────────
@@ -142,6 +144,7 @@ function localDateStr(d){
   return new Date(d.getTime()-off).toISOString().split('T')[0];
 }
 
+// Next due date for a recurring task: moves currentDue (or today) forward by the recurrence unit (daily, weekly, ...).
 function calcNextDue(currentDue, recur){
   const base=currentDue?new Date(currentDue):new Date();
   const d=new Date(base);
@@ -154,13 +157,21 @@ function calcNextDue(currentDue, recur){
   }
   return localDateStr(d);
 }
+// Short unique id: time in base36 plus random characters.
 const gid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+// Formats a date as DD Mon YYYY (en-GB); shows a dash when empty.
 const fd=(d)=>{if(!d)return'—';return new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})};
+// Formats a date plus its local HH:MM time.
 const fdt=(d)=>{if(!d)return'—';const dt=new Date(d);return fd(d)+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0')};
+// Relative time such as 'just now', '5m ago', '3h ago', '2d ago'.
 const fr=(d)=>{if(!d)return'';const m=Math.floor((Date.now()-new Date(d))/60000);if(m<1)return'just now';if(m<60)return m+'m ago';const h=Math.floor(m/60);if(h<24)return h+'h ago';return Math.floor(h/24)+'d ago'};
+// Elapsed time between two dates in hours; null if either is missing, invalid or the range is negative.
 const hb=(a,b)=>{if(!a||!b)return null;const ms=new Date(b)-new Date(a);if(isNaN(ms)||ms<0)return null;return Math.round(ms/36000)/100;};
+// Formats a number of hours as '45m' (under one hour) or '3h'.
 const dur=(h)=>{if(h===null)return'—';return h<1?Math.round(h*60)+'m':h+'h'};
+// Picks a stable avatar colour for a name from a fixed palette.
 const mkColor=(n)=>{const c=['#4f46e5','#7c3aed','#0369a1','#047857','#b45309','#be185d','#dc2626','#374151'];let h=0;for(let i=0;i<(n||'').length;i++)h=(n||'').charCodeAt(i)+((h<<5)-h);return c[Math.abs(h)%c.length]};
+// Avatar initials: first letters of the first two words, uppercase.
 const mkAv=(n)=>(n||'??').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
 // Case/whitespace-tolerant name match — used wherever a member's name is
 // compared against CU.name to decide if a notification/event is theirs.

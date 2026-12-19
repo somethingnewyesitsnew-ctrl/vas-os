@@ -9,6 +9,7 @@ function rSettings(el){
   
   // Load saved lists from localStorage
   const LISTS_KEY = 'vas_dropdown_lists';
+  // Dropdown lists used across the app (service types, categories, statuses...): the saved lists or the defaults.
   function getLists(){
     const def={
       serviceTypes:['Digital','IVR','USSD','SMS'],
@@ -27,6 +28,7 @@ function rSettings(el){
     try{ return {...def,...JSON.parse(localStorage.getItem(LISTS_KEY)||'{}')}; }
     catch(e){ return def; }
   }
+  // Saves the dropdown lists and applies them to the interface.
   function saveLists(l){ localStorage.setItem(LISTS_KEY,JSON.stringify(l)); applyListsToForms(l); }
   
   const lists=getLists();
@@ -253,6 +255,7 @@ function rSettings(el){
       <div style="font-size:11px;color:var(--tx3);margin-bottom:12px;line-height:1.6">Each one is OFF until you switch it on. They only send inside the "Only between" hours of Automatic Task Reminders above. Needs <code style="background:var(--s);padding:1px 4px;border-radius:3px">SUPABASE_MIGRATION_server_digests.sql</code> to have been run once. <b>Preview</b> shows what would be sent now, using the saved settings (click Save first).</div>
       ${(()=>{
         const mb=APP_CFG.morningBrief, es=APP_CFG.escalation, wr=APP_CFG.weeklyReport, wl=APP_CFG.workload;
+        // Builds the hour options (0 to 23) for a select, with the current value chosen.
         const hrs=(sel)=>Array.from({length:24},(_,h)=>`<option value="${h}" ${Number(sel)===h?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
         const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((d,i)=>`<option value="${i+1}" ${Number(wr.day)===i+1?'selected':''}>${d}</option>`).join('');
         const inp='padding:5px 8px;background:var(--s2);border:1px solid var(--bd);border-radius:6px;color:var(--tx);font-size:12px';
@@ -364,6 +367,7 @@ function rSettings(el){
   window._saveLists=saveLists;
 }
 
+// Adds a value to one of the dropdown lists and saves it.
 window.addListItem=(key,val)=>{
   if(!val?.trim())return;
   const lists=window._currentLists();
@@ -378,6 +382,7 @@ window.addListItem=(key,val)=>{
   </span>`).join('');
 };
 
+// Removes a value from one of the dropdown lists and saves it.
 window.removeListItem=(key,val,el)=>{
   const lists=window._currentLists();
   if(!lists[key])return;
@@ -386,6 +391,7 @@ window.removeListItem=(key,val,el)=>{
   el.closest('span').remove();
 };
 
+// Adds a new member type with its colour.
 window.addMemberType=()=>{
   const name=document.getElementById('mt-new-name')?.value?.trim();
   if(!name){toast('Enter a type name','bad');return;}
@@ -400,6 +406,7 @@ window.addMemberType=()=>{
   toast(`Type "${name}" added ✓`,'ok');
 };
 
+// Deletes a member type after confirmation (members of that type lose its permissions).
 window.deleteMemberType=(id)=>{
   const types=getMemberTypes();
   const t=types.find(x=>x.id===id);
@@ -410,6 +417,7 @@ window.deleteMemberType=(id)=>{
   toast('Type removed','ok');
 };
 
+// Turns one permission on or off for a member type.
 window.toggleMTPerm=(typeId,perm,val)=>{
   const types=getMemberTypes();
   const t=types.find(x=>x.id===typeId);
@@ -462,6 +470,7 @@ function loadFormLists(){
   }catch(e){}
 }
 
+// Saves the general settings (system name and the rest of the general options).
 window.saveSettings=()=>{
   const name=document.getElementById('set-sysname')?.value?.trim()||'Digital Plus OS';
   localStorage.setItem('vas_sys_name',name);
@@ -488,7 +497,9 @@ function raDefault(m,k){
   if(k==='requests') return isAdminMember(m);
   return isLegacyAdminMember(m);
 }
+// Whether a member is ticked for an item in Who Gets What: uses the saved settings, or the default admin rule.
 function raChecked(m,k){ return APP_CFG.recipientAccess?recipientFlagFor(m,k):raDefault(m,k); }
+// Builds the table rows of Who Gets What, one per active member.
 function raRowsHTML(){
   const active=DB.team.filter(m=>(m.status||'Active')==='Active')
     .sort((a,b)=>(isLegacyAdminMember(b)-isLegacyAdminMember(a))||String(a.name).localeCompare(String(b.name)));
@@ -508,9 +519,11 @@ function raRowsHTML(){
     </tr>`;
   }).join('')||'<tr><td colspan="8" style="padding:10px;color:var(--tx3)">No active members</td></tr>';
 }
+// Ticks or unticks one column of Who Gets What for everyone.
 window.raColumn=(k,on)=>{
   DB.team.forEach(m=>{ const el=document.getElementById(`ra-${m.id}-${k}`); if(el&&!el.disabled) el.checked=!!on; });
 };
+// Saves Who Gets What. Needs Settings access.
 window.saveRecipientAccess=async()=>{
   if(!canOpenSettings()) return;
   const people={};
@@ -545,22 +558,28 @@ function staRowsHTML(list){
     <button type="button" class="btn bg2 bxs" title="Remove" onclick="staRemove(${i})" style="flex-shrink:0">✕</button>
   </div>`).join('');
 }
+// Reads the service-test areas currently typed in the settings form.
 function staReadDOM(){
   return [...document.querySelectorAll('#sta-list .sta-row')].map(r=>({
     name:r.querySelector('.sta-name').value.trim(),
     desc:r.querySelector('.sta-desc').value.trim()
   }));
 }
+// Redraws the service-test areas list in the settings form.
 function staRender(list){ const el=document.getElementById('sta-list'); if(el) el.innerHTML=staRowsHTML(list); }
+// Adds an empty service-test area row.
 window.staAdd=()=>{
   const l=staReadDOM(); l.push({name:'',desc:''}); staRender(l);
   const names=document.querySelectorAll('#sta-list .sta-name'); names[names.length-1]?.focus();
 };
+// Removes one service-test area row.
 window.staRemove=(i)=>{ const l=staReadDOM(); l.splice(i,1); staRender(l); };
+// Replaces the list with the built-in default test areas (applies after Save).
 window.staReset=()=>{
   if(!confirm('Replace the list with the built-in default areas? (Click Save afterwards to keep them.)')) return;
   staRender(DEFAULT_TEST_AREAS.map(a=>({...a})));
 };
+// Saves the service-test areas (admins only, at least one area).
 window.saveTestAreas=async()=>{
   if(!isAdmin()) return;
   const list=staReadDOM().filter(a=>a.name);
@@ -574,6 +593,7 @@ window.saveTestAreas=async()=>{
   logAction('Settings Updated',`${esc(CU.name)} updated the Service Test areas (${list.length})`,'Info','Service Tests','');
   toast('Service test areas saved ✓','ok');
 };
+// Saves how many days without login trigger a login reminder (1 to 60, admins only).
 window.saveLoginReminderDays=async()=>{
   if(!isAdmin()) return;
   const n=parseInt(document.getElementById('lrd-days')?.value,10);
@@ -590,7 +610,9 @@ window.saveLoginReminderDays=async()=>{
 // ── Automatic Digests (morning brief / escalation / weekly report) + workload warning ──
 window.saveDigestSettings=async()=>{
   if(!isAdmin()) return;
+  // Reads a whole number from an input field.
   const num=(id)=>parseInt(document.getElementById(id)?.value,10);
+  // True if a value is a whole number inside a range.
   const inR=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
   const mb={enabled:!!document.getElementById('dg-mb-on')?.checked,hour:num('dg-mb-hour')};
   const es={enabled:!!document.getElementById('dg-es-on')?.checked,overdue_days:num('dg-es-od'),review_hours:num('dg-es-rh'),repeat_days:num('dg-es-rep'),notify_reviewers:!!document.getElementById('dg-es-rev')?.checked};
@@ -611,6 +633,7 @@ window.saveDigestSettings=async()=>{
   logAction('Settings Updated',`${esc(CU.name)} updated automatic digests (on: ${on.join(', ')||'none'})`,'Info','Automatic Digests','');
   toast('Digest settings saved ✓','ok');
 };
+// Shows a preview of what the morning brief, weekly report or escalation would send to each person.
 window.previewDigest=async(kind)=>{
   const host=document.getElementById('dig-preview'); if(!host) return;
   host.innerHTML='<div style="font-size:11px;color:var(--tx3)">Loading preview…</div>';
@@ -624,6 +647,7 @@ window.previewDigest=async(kind)=>{
       res.map(r=>`<div style="padding:8px 10px;background:var(--s2);border:1px solid var(--bd);border-radius:7px;margin-bottom:5px"><div style="font-size:10px;color:var(--tx3);margin-bottom:2px">To ${escapeHtml(r.recipient||'')}</div><div style="font-size:12px;color:var(--tx);line-height:1.5">${escapeHtml(r.message||'')}</div></div>`).join('')
     :'<div style="font-size:11px;color:var(--tx3)">Nothing to send right now — no task matches these rules (or no active Admin exists).</div>';
 };
+// Loads and shows the recent digest log (what was sent to whom).
 async function loadDigestLog(){
   const host=document.getElementById('dig-log'); if(!host) return;
   const rows=await sbQ('digest_log','order=sent_at.desc&limit=40');
@@ -638,6 +662,7 @@ async function loadDigestLog(){
   host.innerHTML=out.length?out.map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><span style="color:var(--tx2);font-weight:600">${label[r.kind]||escapeHtml(r.kind)}</span> <span>${fdt(r.sent_at)}</span>${r.recipient_name?` · to ${escapeHtml(r.recipient_name)}`:''}<div style="color:var(--tx3);margin-top:1px">${escapeHtml(String(r.message||'').slice(0,170))}</div></div>`).join(''):'Nothing sent yet.';
 }
 
+// Saves the automatic reminder settings (on or off, interval, hours, timezone).
 window.saveAutoRemSettings=async()=>{
   const enabled=document.getElementById('autorem-enabled')?.checked||false;
   const interval_hours=parseInt(document.getElementById('autorem-interval')?.value||'4');
@@ -701,6 +726,7 @@ async function loadWeeklyReminderTable(){
   }
 }
 
+// Saves the Google Sheets export settings (script URL and automatic sending).
 window.saveSheetsCfg=()=>{
   const url=document.getElementById('cfg-sheets-url')?.value.trim();
   const auto=document.getElementById('cfg-sheets-auto')?.checked;
@@ -709,6 +735,7 @@ window.saveSheetsCfg=()=>{
   toast('Google Sheets config saved ✓','ok');
 };
 
+// Sends the data to Google Sheets through the configured script URL.
 window.sendToGoogleSheets=async(silent=false)=>{
   const url=localStorage.getItem('vas_sheets_url');
   if(!url){
@@ -746,8 +773,10 @@ window.sendToGoogleSheets=async(silent=false)=>{
 const BACKUP_KEY='vas_backups';
 const BACKUP_MAX=10;
 
+// Reads the saved local backups from localStorage.
 function getBackups(){try{return JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]');}catch(e){return[];}}
 
+// Builds a backup of the data (rows per table plus counts and details of who made it).
 function buildBackupPayload(){
   const payload={
     version:'1.0',
@@ -770,6 +799,7 @@ function buildBackupPayload(){
   return payload;
 }
 
+// Creates a backup file and downloads it, and keeps a local copy.
 window.downloadBackup=()=>{
   showSaving(true);
   const payload=buildBackupPayload();
@@ -787,6 +817,7 @@ window.downloadBackup=()=>{
   nav('settings',document.querySelector('[data-p="settings"]'));
 };
 
+// Saves a backup in the local list (the list is capped).
 function saveLocalBackup(payload){
   const backups=getBackups();
   backups.unshift({id:'bk'+Date.now(),created_at:payload.created_at,created_by:payload.created_by,
@@ -796,6 +827,7 @@ function saveLocalBackup(payload){
   catch(e){backups.splice(BACKUP_MAX-3);try{localStorage.setItem(BACKUP_KEY,JSON.stringify(backups));}catch(e2){}}
 }
 
+// Makes a local backup once per day, shortly after the app opens.
 function autoBackupIfNeeded(){
   const key='vas_last_auto_backup';
   const today=localDateStr();
@@ -810,6 +842,7 @@ function autoBackupIfNeeded(){
   },5000);
 }
 
+// Lets the user choose a backup file to restore, then shows the preview.
 window.triggerRestoreFile=()=>{
   const input=document.createElement('input');input.type='file';input.accept='.json';
   input.onchange=async(e)=>{
@@ -821,12 +854,14 @@ window.triggerRestoreFile=()=>{
   input.click();
 };
 
+// Opens the restore preview for a saved local backup.
 window.restoreFromLocal=(id)=>{
   const snap=getBackups().find(b=>b.id===id);
   if(!snap){toast('Snapshot not found','bad');return;}
   previewRestore(snap.data);
 };
 
+// Shows what a restore would bring back (rows per table) and asks for confirmation.
 function previewRestore(payload){
   const counts=Object.entries(payload.row_counts||{}).filter(([,c])=>c>0)
     .map(([t,c])=>`<span style="background:var(--s2);border:1px solid var(--bd);border-radius:5px;padding:2px 7px;font-size:10px;font-weight:600">${t}: ${c}</span>`).join(' ');
@@ -847,6 +882,7 @@ function previewRestore(payload){
     </div>`);
 }
 
+// Restores the data table by table from the loaded backup and reports successes and errors.
 window.confirmRestore=async(payload)=>{
   if(!payload){toast('No backup loaded','bad');return;}
   closeSP();toast('Restoring…','inf',8000);showSaving(true);
@@ -868,11 +904,13 @@ window.confirmRestore=async(payload)=>{
   setTimeout(async()=>{await loadFromNotion();nav(page,document.querySelector('.ni.on'));},1000);
 };
 
+// Deletes a saved local backup.
 window.deleteLocalBackup=(id)=>{
   localStorage.setItem(BACKUP_KEY,JSON.stringify(getBackups().filter(b=>b.id!==id)));
   toast('Snapshot deleted','ok');nav('settings',document.querySelector('[data-p="settings"]'));
 };
 
+// Downloads a saved local backup as a file.
 window.downloadLocalBackup=(id)=>{
   const snap=getBackups().find(b=>b.id===id);
   if(!snap){toast('Snapshot not found','bad');return;}
@@ -889,6 +927,7 @@ window.downloadLocalBackup=(id)=>{
 // Reads push_log (written by the send-push function, one row per device, and
 // by the server digests for the in-app copy) and push_subscriptions.
 let _ND={subs:[],log:null,prefs:[]};
+// Short device name from a browser user-agent, such as 'Android Chrome' or 'iPhone/iPad Safari'.
 function uaLabel(ua){
   const u=ua||''; let os='Device';
   if(/iPhone|iPad|iPod/i.test(u)) os='iPhone/iPad'; else if(/Android/i.test(u)) os='Android';
@@ -898,8 +937,10 @@ function uaLabel(ua){
   else if(/Chrome|CriOS/i.test(u)) br='Chrome'; else if(/Safari/i.test(u)) br='Safari';
   return br?os+' '+br:os;
 }
+// Coloured status badge for a delivery log row (sent, failed, no device, in app).
 function ndBadge(r){
   const st=r.status;
+  // Builds one status badge from colours, text and a hover title.
   const mk=(bg,fg,t,title)=>`<span title="${escapeHtml(title||'')}" style="background:${bg};color:${fg};font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap">${t}</span>`;
   if(st==='sent') return mk('#dcfce7','#16a34a','✅ Sent','Accepted by the push service for this device');
   if(st==='failed') return mk('#fee2e2','#dc2626','❌ Failed',r.error||'');
@@ -907,6 +948,7 @@ function ndBadge(r){
   if(st==='recorded') return mk('var(--s2)','var(--tx2)','📥 In app','Saved to their notification bell');
   return mk('var(--s2)','var(--tx3)',escapeHtml(st||'?'),'');
 }
+// HTML of the Notification Delivery card in Settings.
 function notifDeliveryCardHTML(){
   return `<div class="card" style="margin-bottom:12px">
     <div class="ct"><span class="ct-t">🔔 Notification Delivery</span><span style="font-size:10px;color:var(--tx3);font-weight:400">Who has notifications on, and exactly what was sent to whom</span></div>
@@ -920,6 +962,7 @@ function notifDeliveryCardHTML(){
     <div id="nd-log" style="font-size:11px;color:var(--tx3)">Loading…</div>
   </div>`;
 }
+// Loads the push server check, devices, delivery log and member times, then redraws the card.
 async function loadNotifDelivery(){
   if(!document.getElementById('nd-log')) return;
   const [subs,log,dg,health,prefs]=await Promise.all([
@@ -934,6 +977,7 @@ async function loadNotifDelivery(){
   renderNotifDeliveryMembers();
   renderNotifDeliveryLog();
 }
+// Draws the push server status lines: key mismatch, old version, server send errors.
 function renderNotifDeliveryServer(dg,health){
   const el=document.getElementById('nd-server'); if(!el) return;
   const out=[];
@@ -950,6 +994,7 @@ function renderNotifDeliveryServer(dg,health){
   if(_ND.log===null) out.push(`<div style="color:var(--r,#dc2626)">The delivery log is not available yet: run <code style="background:var(--s);padding:1px 4px;border-radius:3px">SUPABASE_MIGRATION_push_log_and_member_digests.sql</code> once in Supabase.</div>`);
   el.innerHTML=out.join('')||'<div>No information from the push server.</div>';
 }
+// Draws the members table: devices, chosen brief time, last push result and a Test button.
 function renderNotifDeliveryMembers(){
   const host=document.getElementById('nd-members'); if(!host) return;
   const active=DB.team.filter(m=>(m.status||'Active')==='Active').sort((a,b)=>String(a.name).localeCompare(String(b.name)));
@@ -970,6 +1015,7 @@ function renderNotifDeliveryMembers(){
     <tbody>${rows||'<tr><td colspan="5" style="padding:8px;color:var(--tx3)">No active members</td></tr>'}</tbody></table>
     <div style="font-size:10px;color:var(--tx3);margin-top:6px;line-height:1.6">"Sent" means the push service accepted it for that device. A person with <b>no devices</b> never receives pushes: they must open the app once and tap Enable on the 🔔 pill (iPhone: the app must be added to the Home Screen first).</div>`;
 }
+// Draws the recent delivery log, optionally only the problems.
 function renderNotifDeliveryLog(){
   const host=document.getElementById('nd-log'); if(!host) return;
   if(_ND.log===null){ host.textContent='Not available yet.'; return; }
@@ -987,6 +1033,7 @@ function renderNotifDeliveryLog(){
 // each person's own message (SUPABASE_MIGRATION_push_log_and_member_digests.sql).
 const DC_BRIEF=[['overdue','Overdue'],['today','Due today'],['review','Waiting for review'],['help','Needs help'],['idle','Not logged in (team only)']];
 const DC_WEEKLY=[['summary','The numbers'],['top','Top performers (team only)'],['attn','Overdue by person (team only)']];
+// Settings of one member for the morning brief or weekly report: saved choice, or the default (admins see the team, others only their own).
 function dcGet(m,kind){
   const c=APP_CFG.digestContent?.people?.[m.id]?.[kind];
   if(c&&typeof c==='object') return {scope:c.scope==='team'?'team':'mine',sections:c.sections||{}};
@@ -995,6 +1042,7 @@ function dcGet(m,kind){
   const sections={}; keep.forEach(k=>sections[k]=true);
   return {scope:admin?'team':'mine',sections};
 }
+// HTML of the What Each Person Gets card.
 function digestContentCardHTML(){
   const active=DB.team.filter(m=>(m.status||'Active')==='Active').sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const kinds=[['brief','☀️ Morning brief',DC_BRIEF],['weekly','📊 Weekly report',DC_WEEKLY]];
@@ -1020,6 +1068,7 @@ function digestContentCardHTML(){
     <div style="margin-top:8px"><button type="button" class="btn bp bsm" onclick="saveDigestContent()">💾 Save</button></div>
   </div>`;
 }
+// Saves what each person gets in the morning brief and weekly report.
 window.saveDigestContent=async()=>{
   if(!canOpenSettings()) return;
   const people={...(APP_CFG.digestContent?.people||{})};   // keep entries of people not shown right now

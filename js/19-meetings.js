@@ -103,12 +103,14 @@ function rMeetings(el){
   el.innerHTML=h;
 }
 
+// Switches the tab on the meetings page.
 window.switchMeetingTab=(idx,el)=>{
   document.querySelectorAll('#mtab-0,#mtab-1,#mtab-2,#mtab-3,#mtab-4').forEach((t,i)=>t.style.display=i===idx?'':'none');
   el.closest('.tabs').querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
   el.classList.add('on');
 };
 
+// Shows the meetings of one day in the side panel.
 window.openDayMeetings=(dateStr)=>{
   const ms=DB.meetings.filter(m=>m.meeting_date===dateStr);
   const ptEl=document.getElementById('sp-t');
@@ -132,6 +134,7 @@ window.openDayMeetings=(dateStr)=>{
   document.getElementById('sp-pnl')?.classList.add('open');
 };
 
+// Opens a meeting in the side panel with its actions (start, end, cancel, attendance, notes).
 window.openMeetingDetail=(id)=>{
   const m=DB.meetings.find(x=>x.id===id);if(!m)return;
   const sc={Scheduled:'#2563eb',Started:'#15803d',Completed:'#64748b',Cancelled:'#dc2626'};
@@ -204,6 +207,7 @@ window.openMeetingDetail=(id)=>{
   }
   // Inline add-action-item form (hidden by default)
   const teamOpts2=DB.team.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
+  // Default due date for post-meeting actions: three days from today.
   const defDue2=(()=>{const d=new Date();d.setDate(d.getDate()+3);return localDateStr(d);})();
   body+=`<div id="post-action-form" style="display:none;background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-top:8px">
     <div style="font-size:11px;font-weight:800;color:var(--tx2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">New Action Item</div>
@@ -298,6 +302,7 @@ window.openMeetingDetail=(id)=>{
   openSP(m.title,'',body);
 };
 
+// Starts a meeting: marks it Started, notifies the invitees and admins, then opens its detail.
 window.startMeeting=async(id)=>{
   const m=DB.meetings.find(x=>x.id===id);if(!m)return;
   m.status='Started';m.started_at=new Date().toISOString();
@@ -314,12 +319,14 @@ window.startMeeting=async(id)=>{
   nav('meetings',document.querySelector('[data-p="meetings"]'));
   setTimeout(()=>openMeetingDetail(id),80);
 };
+// Ends a meeting: marks it Completed and saves it.
 window.endMeeting=async(id)=>{
   const m=DB.meetings.find(x=>x.id===id);if(!m)return;
   m.status='Completed';m.ended_at=new Date().toISOString();
   await nMeetingUpd(m);toast('Meeting ended ✓','ok');
   nav('meetings',document.querySelector('[data-p="meetings"]'));
 };
+// Cancels a meeting after asking for an optional reason.
 window.cancelMeeting=async(id)=>{
   const reason=prompt('Reason for cancellation (optional):');
   const m=DB.meetings.find(x=>x.id===id);if(!m)return;
@@ -328,6 +335,7 @@ window.cancelMeeting=async(id)=>{
   await nMeetingUpd(m);toast('Meeting cancelled','ok');
   nav('meetings',document.querySelector('[data-p="meetings"]'));
 };
+// Records a member's attendance for a meeting.
 window.markAttendance=async(meetingId,memberName,status)=>{
   const m=DB.meetings.find(x=>x.id===meetingId);if(!m)return;
   if(!m.attendance)m.attendance={};
@@ -339,11 +347,13 @@ window.markAttendance=async(meetingId,memberName,status)=>{
 // ── Meeting invitee tag picker ──────────────────────────────────────────
 let _selectedInvitees=[];
 
+// Initialises the invitee picker with the already selected people.
 function initInviteePicker(preselected=[]){
   _selectedInvitees=[...preselected];
   renderInviteeTags();
 }
 
+// Draws the selected invitees as removable tags.
 function renderInviteeTags(){
   const wrap=document.getElementById('mf-inv-tags');if(!wrap)return;
   wrap.innerHTML=_selectedInvitees.map(name=>{
@@ -356,8 +366,10 @@ function renderInviteeTags(){
   }).join('');
 }
 
+// Removes an invitee from the selection.
 function removeInvitee(name){_selectedInvitees=_selectedInvitees.filter(x=>x!==name);renderInviteeTags();}
 
+// Filters the invitee dropdown by the typed text, excluding yourself and people already selected.
 function filterInvSearch(q){
   const drop=document.getElementById('mf-inv-drop');if(!drop)return;
   const filtered=DB.team.filter(m=>m.name!==CU?.name&&!_selectedInvitees.includes(m.name)&&(m.name.toLowerCase().includes(q.toLowerCase())||m.role.toLowerCase().includes(q.toLowerCase())));
@@ -369,17 +381,22 @@ function filterInvSearch(q){
   </div>`).join('');
 }
 
+// Adds an invitee and clears the search box.
 function addInvitee(name){
   if(!_selectedInvitees.includes(name))_selectedInvitees.push(name);
   renderInviteeTags();
   const inp=document.getElementById('mf-inv-search');if(inp){inp.value='';inp.focus();}
   document.getElementById('mf-inv-drop').style.display='none';
 }
+// Shows the invitee dropdown.
 function showInvDrop(){filterInvSearch(document.getElementById('mf-inv-search')?.value||'');}
+// Hides the invitee dropdown.
 function hideInvDrop(){const d=document.getElementById('mf-inv-drop');if(d)d.style.display='none';}
+// Returns a copy of the selected invitee names.
 function getSelectedInvitees(){return[..._selectedInvitees];}
 
 
+// Opens the meeting form, empty for a new meeting or filled for editing.
 function openMeetingModal(id){
   _editId=id;
   const m=id?DB.meetings.find(x=>x.id===id):null;
@@ -404,6 +421,7 @@ function openMeetingModal(id){
   OM('m-meeting');
 }
 
+// Validates and saves a meeting (new or edited) and notifies the invitees.
 window.saveMeeting=async()=>{
   const title=document.getElementById('mf-title').value.trim();
   if(!title){toast('Title required','bad');return;}
@@ -478,6 +496,7 @@ function rMeetingOutcomes(el){
     (isAdmin()||m.created_by===CU?.name||m.invitees?.includes(CU?.name))
   ).sort((a,b)=>new Date(b.ended_at||b.meeting_date)-new Date(a.ended_at||a.meeting_date));
 
+  // Extracts the outcomes text stored after the notes marker in a meeting's description.
   function getOutcomes(m){
     if(!m.description) return '';
     const i1=m.description.indexOf('--- Notes ---');
@@ -486,6 +505,7 @@ function rMeetingOutcomes(el){
     if(i2>=0) return m.description.slice(i2+16).trim();
     return '';
   }
+  // Tasks created from a meeting: by meeting id, with a fallback for older tasks without it.
   function getMeetingTasks(m){
     // Primary: tasks that have meetingId set (new tasks)
     const byId=DB.tasks.filter(t=>t.meetingId===m.id);
@@ -565,12 +585,14 @@ function rMeetingOutcomes(el){
   el.innerHTML=h;
 }
 
+// Filters the meeting outcomes list by the typed text.
 window.filterMO=(q)=>{
   document.querySelectorAll('#mo-list .mc').forEach(c=>{
     c.style.display=!q||c.textContent.toLowerCase().includes(q.toLowerCase())?'':'none';
   });
 };
 
+// Converts a meeting's outcomes into a task.
 window.convertOutcomeToTask=(meetingId)=>{
   const m=DB.meetings.find(x=>x.id===meetingId);if(!m)return;
   const outcomes=m.description?.includes('--- Notes ---')

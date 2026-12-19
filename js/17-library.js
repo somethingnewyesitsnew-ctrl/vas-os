@@ -1,9 +1,13 @@
 // §17 ── LIBRARY ─────────────────────────────────────────────────────────
 const LIB_KEY='vas_library';
 const LIB_REQ_KEY='vas_library_requests';
+// Reads the library entries from localStorage.
 function getLibrary(){try{return JSON.parse(localStorage.getItem(LIB_KEY)||'[]');}catch(e){return[];}}
+// Saves the library entries to localStorage.
 function saveLibrary(items){localStorage.setItem(LIB_KEY,JSON.stringify(items));}
+// Reads the library access requests from localStorage.
 function getLibRequests(){try{return JSON.parse(localStorage.getItem(LIB_REQ_KEY)||'[]');}catch(e){return[];}}
+// Saves the library access requests to localStorage.
 function saveLibRequests(r){localStorage.setItem(LIB_REQ_KEY,JSON.stringify(r));}
 
 // Check if current user has library access
@@ -42,6 +46,7 @@ function renderLibAccessSummary(){
   </div>`;
 }
 
+// Library page. Members without access see the access request screen instead.
 function rLibrary(el){
   // Members without access see request screen
   if(!hasLibAccess()){
@@ -234,6 +239,7 @@ function isAdminMember(m){
   return AROLES.includes(m.role)||m.access==='Admin'||FULL.includes(m.name)||['CEO','Projects Manager','Project Manager'].includes(m.role);
 }
 
+// Shows the pending library access requests.
 window.showLibRequests=()=>{
   // Navigate to library page first so side panel renders in context
   nav('library',document.querySelector('[data-p="library"]'));
@@ -265,6 +271,7 @@ window.showLibRequests=()=>{
   },100);
 };
 
+// Approves a library access request and records who approved it and when.
 window.approveLibAccess=(reqId)=>{
   const reqs=getLibRequests();
   const r=reqs.find(x=>x.id===reqId);if(!r)return;
@@ -281,6 +288,7 @@ window.approveLibAccess=(reqId)=>{
   nav('library',document.querySelector('[data-p="library"]'));
 };
 
+// Rejects a library access request and records who rejected it and when.
 window.rejectLibAccess=(reqId)=>{
   const reqs=getLibRequests();
   const r=reqs.find(x=>x.id===reqId);if(!r)return;
@@ -297,6 +305,7 @@ window.rejectLibAccess=(reqId)=>{
   nav('library',document.querySelector('[data-p="library"]'));
 };
 
+// Opens the library entry form, for a new entry or to edit one.
 window.openLibModal=(id, presetProjectId)=>{
   const items=getLibrary();
   const it=id?items.find(x=>x.id===id):null;
@@ -317,6 +326,7 @@ window.openLibModal=(id, presetProjectId)=>{
   OM('m-lib');
 };
 
+// Validates and saves a library entry (new or edited).
 window.saveLibEntry=()=>{
   const topic=document.getElementById('lb-topic').value.trim();
   if(!topic){toast('Enter a topic/title','bad');return;}
@@ -338,6 +348,7 @@ window.saveLibEntry=()=>{
   nav('library',document.querySelector('[data-p="library"]'));
 };
 
+// Deletes a library entry after confirmation and logs it.
 window.deleteLibEntry=(id)=>{
   const it=getLibrary().find(x=>x.id===id);
   if(!confirm(`Delete "${it?.topic||'this entry'}"?`))return;

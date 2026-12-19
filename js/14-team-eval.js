@@ -3,6 +3,7 @@ function rTeam(el){
   el.innerHTML=`<div class="fb"><input class="si" id="tm-s" placeholder="Search members…" oninput="fTeam()"><select class="fs" id="tm-d" onchange="fTeam()"><option value="">All departments</option>${[...new Set(DB.team.map(m=>m.dept).filter(Boolean))].map(d=>`<option>${d}</option>`).join('')}</select></div><div id="team-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:11px"></div>`;
   fTeam();
 }
+// Filters the team list by search text and department, then redraws it.
 window.fTeam=()=>{
   const sq=(document.getElementById('tm-s')?.value||'').toLowerCase();
   const fd2=document.getElementById('tm-d')?.value||'';
@@ -43,6 +44,7 @@ window.fTeam=()=>{
   }).join('');
 };
 
+// Opens a team member in the side panel with their task counts and details.
 window.openMemberDetail=(id)=>{
   const m=DB.team.find(x=>x.id===id);if(!m)return;
   const mt=DB.tasks.filter(t=>t.assignedTo===m.id);
@@ -217,13 +219,16 @@ async function loadMemberWeekReminders(m){
 function rEval(el){
   const period=window._evalPeriod||'30d';
   const now_=new Date();
+  // True if a date falls inside the selected evaluation period (7, 30, 90 days or all).
   function inPeriod(d){
     if(!d) return true;
     return(now_-new Date(d))/86400000<={all:36500,'30d':30,'90d':90,'7d':7}[period];
   }
 
+  // Calculates one member's performance figures for the period (completion, overdue, score).
   function calc(m){
     const myId=m.id, myName=(m.name||'').toLowerCase();
+    // True if a task belongs to the member, matched by id or by name.
     function match(t){
       if(!t) return false;
       if(t.assignedTo===myId||(t.assignees||[]).includes(myId)) return true;
@@ -274,6 +279,7 @@ function rEval(el){
     return{cr,jr,or:or_,avgCycle,totalWorkH:Math.round(totalWorkH),avgResp,velocity,score,tot,done,active:active.length,overdue,rejected,mStats,meetRate,helpGiven,reEstCount};
   }
 
+  // Turns a score into a grade label with its colours (Excellent, Good, Average, ...).
   function grade(s){
     if(s>=85)return{g:'Excellent',c:'#15803d',bg:'#f0fdf4',bc:'#bbf7d0'};
     if(s>=70)return{g:'Good',c:'#2563eb',bg:'#eff6ff',bc:'#bfdbfe'};
@@ -282,6 +288,7 @@ function rEval(el){
     return{g:'Poor',c:'#dc2626',bg:'#fef2f2',bc:'#fecaca'};
   }
 
+  // Writes the narrative evaluation note for a member from their figures.
   function genNote(m, ev){
     const {g}=grade(ev.score);
     const lines=[];

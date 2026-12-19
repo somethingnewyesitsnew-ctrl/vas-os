@@ -109,6 +109,7 @@ async function fetchAndUpsertTestSession(id){
 // SUPABASE_MIGRATION_server_auto_reminders.sql) sends these even when no app is
 // open; start_hour/end_hour are the allowed sending window in the server's timezone.
 let AUTO_REM_CFG={enabled:false,interval_hours:4,server_side:false,start_hour:8,end_hour:20};
+// Loads the reminder settings (timezone and sending hours) from auto_reminder_settings row 1.
 async function loadAutoRemCfg(){
   try{
     const rows=await sbQ('auto_reminder_settings','id=eq.1');
@@ -150,15 +151,18 @@ let APP_CFG={
   // Per-member content of the morning brief / weekly report (SUPABASE_MIGRATION_push_log_and_member_digests.sql)
   digestContent:null
 };
+// Service-test areas configured in Settings, or the built-in defaults.
 function getServiceTestAreas(){
   const a=APP_CFG.serviceTestAreas;
   const clean=Array.isArray(a)?a.filter(x=>x&&String(x.name||'').trim()).map(x=>({name:String(x.name).trim(),desc:String(x.desc||'').trim()})):[];
   return clean.length?clean:DEFAULT_TEST_AREAS;
 }
+// Days without login before a login reminder is sent (default 3, allowed range 1 to 60).
 function getLoginReminderDays(){
   const n=Math.floor(Number(APP_CFG.loginReminderDays));
   return n>=1&&n<=60?n:3;
 }
+// Loads all app_settings rows into APP_CFG; keeps the built-in defaults if the table is missing.
 async function loadAppSettings(){
   try{
     const rows=await sbQ('app_settings','select=key,value');
@@ -166,6 +170,7 @@ async function loadAppSettings(){
     rows.forEach(r=>{
       if(r.key==='service_test_areas'&&Array.isArray(r.value)) APP_CFG.serviceTestAreas=r.value;
       if(r.key==='login_reminder_days'&&r.value!=null) APP_CFG.loginReminderDays=Number(r.value);
+      // Helper: returns the value if it is a plain object, otherwise null.
       const obj=(v)=>v&&typeof v==='object'&&!Array.isArray(v)?v:null;
       if(r.key==='morning_brief'&&obj(r.value)) APP_CFG.morningBrief={...APP_CFG.morningBrief,...r.value};
       if(r.key==='escalation'&&obj(r.value)) APP_CFG.escalation={...APP_CFG.escalation,...r.value};
@@ -258,6 +263,7 @@ async function loadFromNotion(){ // kept as loadFromNotion for compatibility
   }catch(e){ console.error('loadFromNotion:',e); setSync('err','Error'); return false; }
 }
 
+// Manual refresh: reloads all data and the comms data, then updates badges.
 async function refreshData(){
   toast('Refreshing…','inf');
   const ok = await loadFromNotion();
@@ -275,6 +281,7 @@ async function refreshData(){
 // Auto-sync: after every successful write, refresh data in background
 let _syncTimer=null;
 let _syncTable=null;
+// Collapses or expands the sidebar.
 function toggleSidebar(){
   const sb=document.getElementById('sb-nav');
   const btn=document.getElementById('sb-toggle');
@@ -317,6 +324,7 @@ function smartRerender(p, el){
   },120);
 }
 
+// Schedules a delayed reload of data after a write (repeat calls are combined into one).
 function scheduleSync(table){
   if(table) _syncTable=table;
   clearTimeout(_syncTimer);

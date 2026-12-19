@@ -63,6 +63,7 @@ window.duplicateTask=(id)=>{
   toast('Duplicated — adjust the title/description, set a due date, and save','inf',5000);
 };
 
+// Opens the team member form, empty for a new member or filled for editing.
 function openMemberModal(id){
   _editId=id; const m=id?DB.team.find(x=>x.id===id):null;
   document.getElementById('m-mbr-t').textContent=m?'Edit Team Member':'Add Team Member';
@@ -103,6 +104,7 @@ function openMemberModal(id){
   OM('m-mbr');
 }
 
+// Opens the service form.
 function openServiceModal(id){
   _editId=id; const s=id?DB.services.find(x=>x.id===id):null;
   document.getElementById('m-svc-t').textContent=s?'Edit Service':'Add Service';
@@ -128,6 +130,7 @@ function openServiceModal(id){
   OM('m-svc');
 }
 
+// Opens the operator form.
 function openOperatorModal(id){
   _editId=id; const o=id?DB.operators.find(x=>x.id===id):null;
   document.getElementById('m-op-t').textContent=o?'Edit Operator':'Add Operator';
@@ -142,6 +145,7 @@ function openOperatorModal(id){
   OM('m-op');
 }
 
+// Opens the company form.
 function openCompanyModal(id){
   _editId=id; const c=id?DB.companies.find(x=>x.id===id):null;
   document.getElementById('m-co-t').textContent=c?'Edit Company':'Add Company';
@@ -155,6 +159,7 @@ function openCompanyModal(id){
   OM('m-co');
 }
 
+// Opens the document form.
 function openDocModal(id){
   _editId=id; const d=id?DB.docs.find(x=>x.id===id):null;
   document.getElementById('m-doc-t').textContent=d?'Edit Document':'Add Documentation';
@@ -166,6 +171,7 @@ function openDocModal(id){
   OM('m-doc');
 }
 
+// Opens the to-do form.
 function openTodoModal(id){
   _editId=id; const td=id?DB.todos.find(x=>x.id===id):null;
   document.getElementById('m-todo-t').textContent=td?'Edit Todo':'Add Todo';
@@ -292,6 +298,7 @@ window.createTestTasksForMembers=async()=>{
   if(page==='alltasks'||page==='dash')nav(page,document.querySelector('.ni.on'));
 };
 
+// Validates and saves a team member, including access, member type and permission overrides.
 window.saveMember=async()=>{
   const name=document.getElementById('mf-name').value.trim();if(!name){toast('Name required','bad');return;}
   // Build permOverrides from the 4 grant/deny/inherit selects — only
@@ -342,6 +349,7 @@ window.saveMember=async()=>{
 };
 
 
+// Opens the service form (later definition, replaces the earlier one).
 function openSvcModal(id){
   _editId=id;
   const s=id?DB.services.find(x=>x.id===id):null;
@@ -370,6 +378,7 @@ function openSvcModal(id){
   }
   OM('m-svc');
 }
+// Validates and saves a service (new or edited).
 window.saveService=async()=>{
   const name=document.getElementById('sf-name').value.trim();if(!name){toast('Name required','bad');return;}
   if(_editId){
@@ -409,6 +418,7 @@ window.saveService=async()=>{
   }
 };
 
+// Validates and saves a project (new or edited).
 window.saveProject=async()=>{
   const name=document.getElementById('pf-name')?.value?.trim();
   if(!name){toast('Project name required','bad');return;}
@@ -442,6 +452,7 @@ window.saveProject=async()=>{
   nav(page,document.querySelector('.ni.on'));
 };
 
+// Opens the project form.
 function openProjectModal(id){
   _editId=id; const pr=id?DB.projects.find(x=>x.id===id):null;
   document.getElementById('m-proj-t').textContent=pr?'Edit Project':'New Project';
@@ -476,6 +487,7 @@ function openProjectModal(id){
   }catch(e){}
   OM('m-proj');
 }
+// Validates and saves an operator.
 window.saveOperator=async()=>{
   const name=document.getElementById('of-name').value.trim();if(!name){toast('Name required','bad');return;}
   const data={name,type:'Telecom Operator',country:document.getElementById('of-country').value,status:document.getElementById('of-status').value,contact:document.getElementById('of-contact').value,email:document.getElementById('of-email').value,phone:document.getElementById('of-phone').value,notes:document.getElementById('of-notes').value};
@@ -492,6 +504,7 @@ window.saveOperator=async()=>{
   }
 };
 
+// Validates and saves a company.
 window.saveCompany=async()=>{
   const name=document.getElementById('cf-name').value.trim();if(!name){toast('Name required','bad');return;}
   const data={name,type:document.getElementById('cf-type').value,country:document.getElementById('cf-country').value,contact:document.getElementById('cf-contact').value,email:document.getElementById('cf-email').value,notes:document.getElementById('cf-notes').value};
@@ -508,6 +521,7 @@ window.saveCompany=async()=>{
   }
 };
 
+// Validates and saves a document.
 window.saveDoc=async()=>{
   const title=document.getElementById('df-title').value.trim();
   const content=document.getElementById('df-content').value.trim();
@@ -529,6 +543,7 @@ window.saveDoc=async()=>{
   }
 };
 
+// Saves a new backlog idea.
 window.saveBacklog=async()=>{
   const title=document.getElementById('bf-title').value.trim();if(!title){toast('Title required','bad');return;}
   const b={id:'b'+gid(),title,status:'New Idea',cat:document.getElementById('bf-cat').value,priority:document.getElementById('bf-prio').value,by:CU.name,desc:document.getElementById('bf-desc').value,why:document.getElementById('bf-why').value,notes:'',at:now()};
@@ -539,6 +554,7 @@ window.saveBacklog=async()=>{
   if(page==='backlog')nav('backlog',document.querySelector('.ni.on'));
 };
 
+// Validates and saves a to-do.
 window.saveTodo=async()=>{
   const title=document.getElementById('todo-title')?.value.trim();
   if(!title){toast('Title required','bad');return;}
@@ -603,6 +619,7 @@ function _linkFromMeta(meta){
   return {type:null,id:null};
 }
 
+// Creates an in-app notification for a person (or for admins) and saves it so it appears in their bell.
 async function sendNotif(toName, text, type='Mention', taskTitle='', adminsOnly=false, meta={}){
   if(!toName&&!adminsOnly)return;
   const {type:linkType,id:linkId}=_linkFromMeta(meta);
@@ -678,8 +695,10 @@ const NOTIF_TYPE_META={
   'Library Request':{c:'#64748b',i:'📚',l:'Library'},
   'Library Access':{c:'#64748b',i:'📚',l:'Library'},
 };
+// Colour, icon and label for a notification type.
 function notifTypeMeta(type){ return NOTIF_TYPE_META[type]||{c:'#64748b',i:'🔔',l:type||'Notification'}; }
 
+// Draws the notification list: items addressed to the user or admin broadcasts.
 function renderNotifs(){
   const list=document.getElementById('nd-list');if(!list)return;
   const mine=notifs.filter(n=>{
@@ -710,6 +729,7 @@ function renderNotifs(){
   updateBadges();
 }
 
+// Marks a notification as read and opens what it refers to.
 window.clickNotif=async(id)=>{
   const n=notifs.find(no=>no.id===id);if(!n)return;
   if(!n.readBy.some(x=>sameName(x,CU?.name))){
@@ -733,6 +753,7 @@ window.clickNotif=async(id)=>{
     // is already in local DB.tasks — otherwise a submit or a new comment
     // that happened elsewhere silently isn't there until a manual refresh.
     if(typeof fetchAndUpsertTask==='function') await fetchAndUpsertTask(lid);
+    // Opens the task a notification refers to, going to the tasks page first if needed.
     const openIt=()=>{ if(DB.tasks.find(tk=>tk.id===lid)) openTask(lid); else toast('Task not found — it may have been deleted','bad'); };
     if(page!=='alltasks'&&page!=='mytasks'){ navTo('alltasks'); setTimeout(openIt,150); }
     else openIt();
@@ -762,6 +783,7 @@ window.clickNotif=async(id)=>{
   }
 };
 
+// Marks every notification as read for the current user.
 window.markAllRead=()=>{
   notifs.forEach(n=>{if(!n.readBy.includes(CU?.name))n.readBy.push(CU.name);});
   localStorage.setItem('v8_notifs_local',JSON.stringify(notifs.slice(0,30)));

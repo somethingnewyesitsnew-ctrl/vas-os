@@ -3,6 +3,7 @@ function rMyTasks(el){
   const myName=(CU?.name||'').toLowerCase();
   const myId=CU?.id||'';
   let tab=0;
+  // Draws the My Tasks page for the chosen tab (assigned to me, and the others).
   function render(t){
     tab=t;
     // Tab 0: assigned to me (includes Help Request tasks so helper can work them)
@@ -35,6 +36,7 @@ function rMyTasks(el){
   }
   render(0);
 }
+// All Tasks page. Non-admins only see tasks assigned to them.
 function rAllTasks(el){
   if(!isAdmin()){
     const myId=CU?.id||'', myName=(CU?.name||'').toLowerCase();
@@ -51,6 +53,7 @@ function rAllTasks(el){
   }
 }
 
+// Draws a task list with status tabs, due-date filters and search.
 function renderTasks(el,tasks,showMember){
   const TABS=['All','New','In Progress','Pending Help','Pending Review','Done','Rejected','On Hold'];
   const DUE_OPTS=[
@@ -74,6 +77,7 @@ function renderTasks(el,tasks,showMember){
 
   const TAB_COLORS={All:'#64748b',New:'#94a3b8','In Progress':'#2563eb','Pending Help':'#ea580c','Pending Review':'#7c3aed',Done:'#15803d',Rejected:'#dc2626','On Hold':'#ca8a04'};
 
+  // Applies the selected tab, search and filters, then redraws the list.
   function render(t){
     el.dataset.tab=t;
     let f=t==='All'?[...tasks]:[...tasks.filter(tk=>tk.status===t)];
@@ -147,6 +151,7 @@ function renderTasks(el,tasks,showMember){
         const isRej=tk.status==='Rejected';
         const rowStyle=isDone?'background:#f0fdf4':isRej?'background:#fef2f2':'';
         const titleStyle=isDone?'color:#15803d;font-weight:700':isRej?'color:#dc2626;font-weight:700':'color:var(--tx);font-weight:700';
+        // Avatars of a task's assignees (first three) for a list row.
         const assigneeHtml=(()=>{
           const ids=tk.assignees?.length?tk.assignees:[tk.assignedTo].filter(Boolean);
           const mbrs=ids.map(id=>DB.team.find(x=>x.id===id)).filter(Boolean);
@@ -182,7 +187,9 @@ function renderTasks(el,tasks,showMember){
     el.querySelectorAll('.tab').forEach((tb,i)=>tb.onclick=()=>render(TABS[i]));
     const dueEl=document.getElementById('t-fdue');
     if(dueEl&&fdue)dueEl.value=fdue;
+    // Redraws the current tab.
     window.rr=()=>render(t);
+    // Sets the due-status filter and redraws the list.
     window.setDueFilter=(v)=>{const el2=document.getElementById('t-fdue');if(el2){el2.value=v;el2.style.borderColor='var(--ac)';el2.style.color='var(--ac)';}window.rr();};
   }
   render(initTab);

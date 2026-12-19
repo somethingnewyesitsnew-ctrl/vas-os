@@ -3,6 +3,7 @@ function rHrComs(el){
   if(!canDo('hrComs')){el.innerHTML='<div class="empty"><div class="ei">🔒</div><div class="et">Access Restricted</div><div class="es">Your membership type does not include access to HR communications.</div></div>';return;}
   let tab=0;
   const tabs=isHR()||isAdmin()?['All Messages','My Messages']:['My Messages'];
+  // Draws the HR communications page for the chosen tab, limited to what the user may see.
   function render(t){
     tab=t;
     let list=DB.hrComs.filter(c=>canSeeHrCom(c));
@@ -63,6 +64,7 @@ function rHrComs(el){
     }
     el.innerHTML=h;
     el.querySelectorAll('.tab').forEach((tb,i)=>tb.onclick=()=>render(i));
+    // Redraws the current tab.
     window.rr=()=>render(tab);
     // Mark unread as read for HR
     if(isHR()||isAdmin()){
@@ -74,6 +76,7 @@ function rHrComs(el){
   render(0);
 }
 
+// Opens the HR message form for a new message, a reply or a forward.
 window.openHrComModal=(comId,mode)=>{
   window._hrComId=comId||null;
   window._hrComMode=mode||'new';
@@ -85,8 +88,10 @@ window.openHrComModal=(comId,mode)=>{
   if(titleRow)titleRow.style.display=mode?'none':'';
   OM('m-hrcom');
 };
+// Opens the HR reply form.
 window.openHrReplyModal=(comId,mode)=>openHrComModal(comId,mode);
 
+// Sends an HR message and notifies the recipients.
 window.submitHrCom=async()=>{
   const title=document.getElementById('hrcom-title').value.trim();
   const body=document.getElementById('hrcom-body').value.trim();
@@ -127,6 +132,7 @@ window.submitHrCom=async()=>{
   if(window._renders?.hrcoms){const el=document.getElementById('content');if(el&&page==='hrcoms')rHrComs(el);}
 };
 
+// Changes the status of an HR message and notifies the sender.
 window.setHrComStatus=async(comId,status)=>{
   const com=DB.hrComs.find(c=>c.id===comId);if(!com)return;
   com.status=status;
@@ -196,6 +202,7 @@ function rAnnouncements(el){
   if(toMark.length)updateBadges();
 }
 
+// Opens the announcement form with the list of people to choose as audience.
 window.openAnnouncementModal=()=>{
   const list=document.getElementById('ann-audience-list');
   if(list) list.innerHTML=DB.team.map(m=>`
@@ -209,6 +216,7 @@ window.openAnnouncementModal=()=>{
   document.getElementById('ann-priority').value='Normal';
   OM('m-ann');
 };
+// Publishes an announcement to the chosen audience.
 window.submitAnnouncement=async()=>{
   const title=document.getElementById('ann-title').value.trim();
   const body=document.getElementById('ann-body').value.trim();
@@ -233,6 +241,7 @@ window.submitAnnouncement=async()=>{
   updateBadges();
   const el=document.getElementById('content'); if(el&&page==='announcements')rAnnouncements(el);
 };
+// Marks an announcement as read by the current user.
 window.markAnnRead=async(id)=>{
   const a=DB.announcements.find(x=>x.id===id);if(!a)return;
   a.readBy=a.readBy||[];
@@ -242,6 +251,7 @@ window.markAnnRead=async(id)=>{
     updateBadges();
   }
 };
+// Deletes an announcement after confirmation.
 window.delAnnouncement=async(id)=>{
   if(!confirm('Delete this announcement?'))return;
   DB.announcements=DB.announcements.filter(a=>a.id!==id);
@@ -258,6 +268,7 @@ window.delAnnouncement=async(id)=>{
 // ══════════════════════════════════════════════════════
 function rReports(el){
   if(!isAdmin()){el.innerHTML='<div class="empty"><div class="ei">🔒</div><div class="et">Admin only</div></div>';return;}
+  // Date range (from, to) for a report period such as today, week or month.
   const getPeriodRange=(period)=>{
     const now=new Date(),y=now.getFullYear(),m=now.getMonth();
     return{today:{label:'Today',from:new Date(now.toDateString()),to:now},
@@ -271,7 +282,9 @@ function rReports(el){
       all:{label:'All Time',from:new Date(0),to:now}
     }[period]||{label:'All Time',from:new Date(0),to:now};
   };
+  // True if a timestamp is inside the report period.
   const inR=(ts,f,t)=>{if(!ts)return false;const d=new Date(ts);return d>=f&&d<=t;};
+  // Report section title HTML.
   const ST=(t)=>`<div style="font-size:11px;font-weight:800;color:var(--tx);text-transform:uppercase;letter-spacing:.07em;margin:18px 0 10px;padding-bottom:8px;border-bottom:2px solid var(--bd)">${t}</div>`;
 
   let period=el._repPeriod||'month';
@@ -286,6 +299,7 @@ function rReports(el){
   const totalHours=Math.round(doneTasks.reduce((s,t)=>s+(t.actual||0),0)*10)/10;
   const estHours=Math.round(doneTasks.reduce((s,t)=>s+(t.est||0),0)*10)/10;
   const variance=estHours>0?Math.round((totalHours-estHours)/estHours*100):null;
+  // Average cycle time (hours from creation to completion) of the finished tasks.
   const avgCycle=(()=>{const ct=doneTasks.filter(t=>t.cycleH);return ct.length?Math.round(ct.reduce((s,t)=>s+t.cycleH,0)/ct.length*10)/10:null;})();
   const overdueList=activeTasks.filter(t=>getDueStatus(t).key==='overdue');
   const rejCount=tasks.filter(t=>t.status==='Rejected'||(t.rejections||[]).length>0).length;
@@ -495,6 +509,7 @@ window.openMemberReport=(memberId)=>{
   // Always open on the past week by default — that's the window people
   // actually want to see first when checking in on someone.
   const selPeriod='week';
+  // Re-renders a member report for another period.
   window.renderMemberReport=(mid,per)=>{ window._mrPeriod=per; openMemberReport(mid); };
   // Open in side panel with a loading placeholder, then render for real.
   openSP(`📋 ${esc(m.name)}'s Report`,'',`<div id="mr-body"></div>`);
@@ -512,6 +527,7 @@ async function openMemberReport_render(m,period,PERIODS){
   const {label,days}=PERIODS[period];
   const from=new Date(Date.now()-days*864e5);
   const to=new Date();
+  // True if a timestamp is inside the member report period.
   const inR=(ts)=>{if(!ts)return false;const d=new Date(ts);return d>=from&&d<=to;};
 
   const spLoading=document.getElementById('sp-bd');
@@ -530,6 +546,7 @@ async function openMemberReport_render(m,period,PERIODS){
   }
 }
 
+// Builds the member report body: tasks, reviews and notifications for the period.
 async function openMemberReport_renderInner(m,period,PERIODS,from,to,inR,label){
   let memberNotifs=[];
   try{
@@ -553,6 +570,7 @@ async function openMemberReport_renderInner(m,period,PERIODS,from,to,inR,label){
   const workHours=Math.round(periodDone.reduce((s,t)=>s+(t.actual||0),0)*10)/10;
   const estHours=Math.round(periodDone.reduce((s,t)=>s+(t.est||0),0)*10)/10;
   const variance=estHours>0?Math.round((workHours-estHours)/estHours*100):null;
+  // Average cycle time of the member's finished tasks in the period.
   const avgCycle=(()=>{const ct=periodDone.filter(t=>t.cycleH);return ct.length?Math.round(ct.reduce((s,t)=>s+t.cycleH,0)/ct.length*10)/10:null;})();
   const reviewedByMe=DB.tasks.filter(t=>t.reviewer===m.id&&t.status==='Done'&&inR(t.tsReviewed));
   const rejectedByMe=DB.tasks.filter(t=>t.reviewer===m.id&&(t.rejections||[]).some(r=>inR(r?.at)));
@@ -568,7 +586,9 @@ async function openMemberReport_renderInner(m,period,PERIODS,from,to,inR,label){
   const cr=periodTasks.length?Math.round(periodTasksDoneNow/periodTasks.length*100):null;
   const crCol=cr===null?'#64748b':cr>=70?'#15803d':cr>=40?'#d97706':'#dc2626';
 
+  // Report building helper: section title HTML.
   const SP=(t)=>`<div style="font-size:11px;font-weight:800;color:var(--tx);text-transform:uppercase;letter-spacing:.06em;margin:14px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--bd)">${t}</div>`;
+  // Report building helper: small coloured pill HTML.
   const PILL=(v,c)=>`<span style="background:${c}18;color:${c};border:1px solid ${c}30;font-size:10px;font-weight:800;padding:2px 7px;border-radius:20px">${v}</span>`;
   const ST=(i,l,v,c='var(--tx)')=>`<div style="background:var(--s);border:1px solid var(--bd);border-radius:9px;padding:10px;border-top:3px solid ${c};text-align:center"><div style="font-size:14px;margin-bottom:3px">${i}</div><div style="font-size:18px;font-weight:800;color:${c};line-height:1;margin-bottom:2px">${v}</div><div style="font-size:9px;font-weight:700;color:var(--tx3);text-transform:uppercase">${l}</div></div>`;
 
@@ -646,6 +666,7 @@ async function openMemberReport_renderInner(m,period,PERIODS,from,to,inR,label){
 
 // Hook into openMemberDetail to add "Full Report" button
 const _origOpenMD=window.openMemberDetail;
+// Opens a member's detail panel and adds a Report button to it.
 window.openMemberDetail=async(id)=>{
   await _origOpenMD(id);
   // Add report button after panel renders
@@ -666,6 +687,7 @@ window.openMemberDetail=async(id)=>{
 function rHelpRequests(el){
   const TABS=['Requested by Me','Requested from Me'];
   let tab=0;
+  // Draws the help requests page for the chosen tab (requests I made, requests sent to me).
   function render(t){
     tab=t;
     const byMe=DB.tasks.filter(tk=>tk.type==='Help Request'&&tk.reqBy===CU.name);
@@ -727,6 +749,7 @@ function rHelpRequests(el){
     }
     el.innerHTML=h;
     el.querySelectorAll('.tab').forEach((tb,i)=>tb.onclick=()=>render(i));
+    // Redraws the current tab.
     window.rr=()=>render(tab);
   }
   render(0);

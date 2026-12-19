@@ -33,6 +33,7 @@ function getMentionQuery(textarea){
   return{query:m[1],start:pos-m[1].length-1}; // start includes the leading @
 }
 
+// Shows the @mention suggestions while typing a task comment.
 function filterMentionDrop(ev){
   const ta=ev.target;
   const drop=document.getElementById('task-comment-mention-drop');
@@ -51,6 +52,7 @@ function filterMentionDrop(ev){
   ).join('');
 }
 
+// Inserts the chosen member's name into the comment at the @ position.
 function insertMention(name,atIndex){
   const ta=document.getElementById('task-comment-ta');
   if(!ta)return;
@@ -66,15 +68,18 @@ function insertMention(name,atIndex){
   ta.setSelectionRange(newPos,newPos);
 }
 
+// Hides the @mention suggestions.
 function hideMentionDrop(){
   const drop=document.getElementById('task-comment-mention-drop');
   if(drop)drop.style.display='none';
 }
 
+// Closes the mention suggestions when Escape is pressed.
 function mentionKeydown(ev){
   if(ev.key==='Escape')hideMentionDrop();
 }
 
+// Opens a task in the side panel with its details, timeline and the actions available to the current user.
 window.openTask=(id)=>{
   const t=DB.tasks.find(tk=>tk.id===id);if(!t)return;
   const ass=DB.team.find(m=>m.id===t.assignedTo),rev=DB.team.find(m=>m.id===t.reviewer);
@@ -304,6 +309,7 @@ window.reqReEstimate=(id)=>{
   document.getElementById('reest-reason').value='';
   OM('m-reest');
 };
+// Saves a new time estimate and the reason for the change.
 window.confirmReEstimate=async()=>{
   const newEst=parseFloat(document.getElementById('reest-h').value);
   const reason=document.getElementById('reest-reason').value.trim();
@@ -331,6 +337,7 @@ window.reqHelp=(id)=>{
   document.getElementById('help-desc').value='';
   OM('m-help');
 };
+// Creates a help request task for the chosen helper and notifies them.
 window.confirmHelpRequest=async()=>{
   const helperId=document.getElementById('help-member').value;
   const desc=document.getElementById('help-desc').value.trim();
@@ -386,6 +393,7 @@ window.delHrCom=async(id)=>{
   toast('Deleted','ok'); updateBadges();
   const el=document.getElementById('content');if(el&&page==='hrcoms')rHrComs(el);
 };
+// Deletes a reminder (admins only).
 window.delReminder=async(id)=>{
   if(!isAdmin())return;
   if(!confirm('Delete this reminder?'))return;
@@ -394,6 +402,7 @@ window.delReminder=async(id)=>{
   toast('Deleted','ok'); updateBadges();
   const el=document.getElementById('content');if(el&&page==='reminders')rReminders(el);
 };
+// Deletes a help request task (admins only).
 window.delHelpTask=async(id)=>{
   if(!isAdmin())return;
   if(!confirm('Delete this help request?'))return;
@@ -419,6 +428,7 @@ function reminderContextMsg(t){
   return `Reminder: "${esc(t.title)}" is still ${t.status}. Please take action.`;
 }
 
+// Opens the form to remind someone about a task.
 window.reqRemind=(id)=>{
   _pendTask=id;
   const t=DB.tasks.find(tk=>tk.id===id);if(!t)return;
@@ -430,6 +440,7 @@ window.reqRemind=(id)=>{
   document.getElementById('remind-msg').value=reminderContextMsg(t);
   OM('m-remind');
 };
+// Sends the reminder about the task to the chosen person.
 window.confirmRemind=async()=>{
   const mid=document.getElementById('remind-member').value;
   const msg=document.getElementById('remind-msg').value.trim();
@@ -451,6 +462,7 @@ window.confirmRemind=async()=>{
   CM('m-remind');toast(`Reminder sent to ${m.name} ✓`,'ok');
   updateBadges();
 };
+// Starts a task: saves the time estimate and marks it In Progress.
 window.confirmStart=async()=>{
   const h=parseFloat(document.getElementById('est-h').value);
   if(!h||h<=0){toast('Enter a valid estimate','bad');return;}
@@ -466,6 +478,7 @@ window.confirmStart=async()=>{
   openTask(_pendTask); // service-test tasks are normal tasks now: no special routing
 };
 
+// Opens the submit form and calculates the time spent (minus time waiting for help).
 window.reqSubmit=(id)=>{
   _pendTask=id;const t=DB.tasks.find(tk=>tk.id===id);if(!t)return;
   // Auto-calculate time spent from tsStarted to now, minus any time spent
@@ -494,6 +507,7 @@ window.reqSubmit=(id)=>{
   document.getElementById('sub-tech').value=t.tech||'';
   OM('m-sub');
 };
+// Submits a task for review: the description of the work done becomes a documentation entry.
 window.confirmSubmit=async()=>{
   const what=document.getElementById('sub-what').value.trim();
   if(!what){toast('Describe what was done — this becomes a documentation entry','bad');return;}
@@ -519,6 +533,7 @@ window.confirmSubmit=async()=>{
   CM('m-sub'); toast('Submitted for review ✓','ok'); openTask(_pendTask); updateBadges();
 };
 
+// Approves a task (first version; the later definition of approveTask in this file replaces it).
 window.approveTask=async(id)=>{
   const t=DB.tasks.find(tk=>tk.id===id);if(!t)return;
   t.status='Done'; t.tsReviewed=now(); t.tsArchived=now();
@@ -586,6 +601,7 @@ window.approveTask=async(id)=>{
 // BEFORE the base function, silently overwritten by it, so this entire
 // help-accept flow never actually ran.
 const _origApprove=window.approveTask;
+// Approves a task: marks it Done, handles linked help requests and notifies the people involved. This definition is the one in use.
 window.approveTask=async(id)=>{
   const t=DB.tasks.find(tk=>tk.id===id);if(!t)return;
   if(t.type==='Help Request'&&t.parentTaskId){
@@ -656,6 +672,7 @@ window.approveTask=async(id)=>{
   return _origApprove(id);
 };
 
+// Rejects a task with a required reason and notifies the assignee.
 window.rejectTask=async(id)=>{
   const reason=prompt('Rejection reason (be specific so the member knows what to fix):');if(!reason)return;
   const t=DB.tasks.find(tk=>tk.id===id);if(!t)return;
@@ -673,6 +690,7 @@ window.rejectTask=async(id)=>{
   if(page==='toreview')nav('toreview',document.querySelector('.ni.on'));
 };
 
+// Changes a task's status and records it in the task timeline.
 window.chStatus=async(id,status)=>{
   const t=DB.tasks.find(tk=>tk.id===id);if(!t)return;
   const old=t.status; t.status=status;

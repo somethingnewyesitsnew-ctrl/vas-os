@@ -20,6 +20,7 @@ async function fetchWithTimeout(url, opts={}, ms=20000){
   }
 }
 
+// Reads rows from a Supabase table over REST with the given query string. Returns the rows, or null on error or timeout.
 async function sbQ(table, params=''){
   try{
     const r = await fetchWithTimeout(`${SB_URL}/rest/v1/${table}?${params}`, {headers: SB_HEADERS});
@@ -40,6 +41,7 @@ async function sbRpc(fn, params={}){
   }catch(e){ console.error('sbRpc',fn,e.name==='AbortError'?'timed out after 20s':e.message); return null; }
 }
 
+// Inserts one row into a table and returns the created row (or null on error).
 async function sbInsert(table, data){
   try{
     const r = await fetchWithTimeout(`${SB_URL}/rest/v1/${table}`, {method:'POST', headers:SB_HEADERS, body:JSON.stringify(data)});
@@ -50,6 +52,7 @@ async function sbInsert(table, data){
   }catch(e){ console.error('sbInsert',table,e.name==='AbortError'?'timed out after 20s':e.message); if(e.name==='AbortError')toast('Save timed out — check your connection','bad'); return null; }
 }
 
+// Updates the row with this id and returns it (or null on error); logs the error.
 async function sbUpdate(table, id, data){
   try{
     const r = await fetchWithTimeout(`${SB_URL}/rest/v1/${table}?id=eq.${id}`, {method:'PATCH', headers:SB_HEADERS, body:JSON.stringify(data)});
@@ -72,6 +75,7 @@ async function sbInsertSilent(table, data){
     return Array.isArray(d)?d[0]:d;
   }catch(e){ console.warn('sbInsertSilent',table,e.name==='AbortError'?'timed out':e.message); return null; }
 }
+// Same as sbUpdate but quiet: only a console warning on failure (for background writes).
 async function sbUpdateSilent(table, id, data){
   try{
     const r = await fetchWithTimeout(`${SB_URL}/rest/v1/${table}?id=eq.${id}`, {method:'PATCH', headers:SB_HEADERS, body:JSON.stringify(data)});
@@ -81,6 +85,7 @@ async function sbUpdateSilent(table, id, data){
   }catch(e){ console.warn('sbUpdateSilent',table,e.name==='AbortError'?'timed out':e.message); return null; }
 }
 
+// Deletes the row with this id; true on success.
 async function sbDelete(table, id){
   try{
     const r = await fetchWithTimeout(`${SB_URL}/rest/v1/${table}?id=eq.${id}`, {method:'DELETE', headers:{...SB_HEADERS, 'Prefer':''}});
@@ -94,6 +99,7 @@ async function sbDelete(table, id){
 // nothing ever got inserted. Same behavior as sbInsert/sbDelete; kept as
 // distinctly-named wrappers since that's what the callers already expect.
 async function sbCommsInsert(table, data){ return sbInsert(table, data); }
+// Alias of sbDelete for the communications tables (HR replies, reminders, mark-read).
 async function sbCommsDelete(table, id){ return sbDelete(table, id); }
 // Was called in 3 places (mark-read, HR reply/status, task-panel reminder
 // mark-read) but never defined — those calls threw immediately, so reads
@@ -125,6 +131,7 @@ async function initCommsData(){
   }
 }
 
+// Updates the sync indicator: 'live', 'err' or 'syncing', with a label.
 function setSync(s,l){
   const el=document.getElementById('nsync');
   el.className='nsync'+(s==='live'?' live':s==='err'?' err':s==='syncing'?' syncing':'');

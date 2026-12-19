@@ -1,5 +1,6 @@
 // §29 ── INIT & MOBILE NAV ───────────────────────────────────────────────
 function startClock(){
+  // Updates the clock in the top bar.
   function tick(){
     const el=document.getElementById('top-clock');
     if(!el)return;
@@ -114,6 +115,7 @@ function setMobNav(activeId){
   document.querySelectorAll('.mn-it').forEach(el=>el.classList.remove('on'));
   const el=document.getElementById(activeId);if(el) el.classList.add('on');
 }
+// Opens or closes the mobile quick-add menu.
 function toggleMobFab(){
   const fab=document.getElementById('mob-fab-menu');
   const more=document.getElementById('mob-more-menu');
@@ -123,6 +125,7 @@ function toggleMobFab(){
   fab.style.display=showing?'none':'block';
   ov.style.display=showing?'none':'block';
 }
+// Opens or closes the mobile More menu.
 function toggleMobMenu(){
   const more=document.getElementById('mob-more-menu');
   const fab=document.getElementById('mob-fab-menu');
@@ -133,14 +136,17 @@ function toggleMobMenu(){
   ov.style.display=showing?'none':'block';
   if(!showing) buildMobMore();
 }
+// Hides the mobile quick-add menu and its overlay.
 function hideMobFab(){
   document.getElementById('mob-fab-menu').style.display='none';
   document.getElementById('mob-overlay').style.display='none';
 }
+// Hides the mobile More menu and its overlay.
 function hideMobMore(){
   document.getElementById('mob-more-menu').style.display='none';
   document.getElementById('mob-overlay').style.display='none';
 }
+// Builds the mobile More menu from the same sections as the sidebar, with live badge counts and permissions.
 function buildMobMore(){
   const list=document.getElementById('mob-more-list');if(!list)return;
 
@@ -155,6 +161,7 @@ function buildMobMore(){
   const todos=DB.todos?.filter(t=>t.status!=='Done'&&(t.assignedTo===CU?.name||t.owner_name===CU?.name))||[];
   const allT=DB.tasks.filter(t=>!['Done','Cancelled'].includes(t.status));
 
+  // Small badge HTML showing a count (nothing when zero).
   const bdg=(n)=>n>0?`<span style="min-width:16px;height:16px;border-radius:8px;background:var(--ac);color:#fff;font-size:9px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 4px;margin-left:auto">${n}</span>`:'';
 
   // Sections mirroring the sidebar exactly, filtered by permissions
@@ -303,4 +310,5 @@ function updateMobBadges(){
 }
 // Hook into updateBadges
 const _origUpdateBadges=window.updateBadges;
+// Wraps updateBadges so the mobile badges refresh together with the sidebar ones.
 window.updateBadges=function(){if(_origUpdateBadges)_origUpdateBadges();updateMobBadges();};

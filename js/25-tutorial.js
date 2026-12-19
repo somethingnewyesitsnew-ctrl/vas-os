@@ -9,8 +9,11 @@ function getTutorialSteps(){
 
 let _tutStep=0;
 let _tutFiltered=[];
+// Starts the guided tutorial from the first step.
 window.startTutorial=()=>{ _tutStep=0; _tutFiltered=getTutorialSteps(); localStorage.removeItem('vas_tut_done_'+(CU?.id||'guest')); showTutStep(); };
+// Goes to the next tutorial step.
 window.tutNext=()=>{ _tutStep++; showTutStep(); };
+// Goes back one tutorial step.
 window.tutPrev=()=>{ if(_tutStep>0){_tutStep--;showTutStep();} };
 window.skipTutorial=window.endTutorial=()=>{
   document.getElementById('tut-overlay')?.remove();
@@ -24,6 +27,7 @@ window.skipTutorial=window.endTutorial=()=>{
   if(typeof maybeShowMobileGuide==='function') setTimeout(maybeShowMobileGuide,5000);
 };
 
+// Shows the current tutorial step and highlights its element.
 function showTutStep(){
   document.getElementById('tut-overlay')?.remove();
   document.querySelectorAll('.tut-hl').forEach(e=>e.classList.remove('tut-hl'));
@@ -66,6 +70,7 @@ function showTutStep(){
   }
 }
 
+// Shows the tutorial the first time a member logs in (remembered in localStorage).
 function checkFirstTimeTutorial(){if(!localStorage.getItem('vas_tut_done_'+(CU?.id||'guest')))setTimeout(()=>{if(!document.getElementById('tut-overlay')){_tutFiltered=getTutorialSteps();_tutStep=0;showTutStep();}},2000);}
 
 // ── Mobile setup / notifications guide — shown once per member, same
@@ -110,6 +115,7 @@ function maybeShowMobileGuide(){
   ov.appendChild(box);document.body.appendChild(ov);
 }
 window.maybeShowMobileGuide=maybeShowMobileGuide;
+// Closes the mobile setup guide and remembers that this member has seen it.
 window.dismissMobileGuide=()=>{
   document.getElementById('mobile-guide-overlay')?.remove();
   localStorage.setItem('vas_mobile_guide_seen_'+(CU?.id||'guest'),'1');
